@@ -218,15 +218,40 @@ Span links in Axiom are based on the [OpenTelemetry specification](https://opent
 
 ### View span links
 
-1. Run the following APL query to find traces with span links, for example:
+Axiom shows span links in both directions:
+
+- **Links to** shows links that the span carries in its `links` field pointing at other spans.
+- **Linked from** shows other spans whose `links` field points at this span. Axiom finds these by searching the trace's dataset. For example, from a producer (publish) span, you see every consumer span that processed its message, including retries.
+
+To find and inspect span links in a trace, follow these steps:
+
+1. Run the following APL query to find traces with span links:
 
     ```kusto
-    ['dataset'] 
+    ['dataset']
     | where isnotempty(links)
     ```
 
     [Run in Playground](https://play.axiom.co/axiom-play-qf1k/query?initForm=%7B%22apl%22%3A%20%22%5B%27otel-demo-traces%27%5D%5Cn%7C%20where%20isnotempty%28links%29%22%7D)
 
-1. Click on a trace in the results and select the `trace_id`.
-1. In the trace details view, find the links section. This displays the `trace_id` and `span_id` associated with each linked span, as well as other attributes of the link.
-1. Click **View span** to navigate to a linked span, either in the same trace or a different trace.
+1. Click a trace in the results and select the `trace_id` to open the trace view.
+1. Inspect links from the trace header, the waterfall, or the **Links** tab in span details:
+   - **Trace header**: If any span in the trace has links, the header shows an **N links** button (for example, **2 links**). Click it to list the spans in the trace that have links, grouped under **Linked from** and **Links to**, with each span's name, service, and number of linked spans. Select a span to open its **Links** tab. This button doesn’t appear on phone-sized screens.
+   - **Waterfall rows**: Each span with links shows a badge with a link icon and its link count. Hover over the badge to see a card listing the linked spans under **Linked from N**, **Links to N**, or both. Click the badge to select the span and open its **Links** tab.
+   - **Links tab**: In span details, open the **Links** tab to view two collapsible panels, **Linked from** and **Links to**, each with its link count. A panel without links appears dimmed.
+1. Click any linked span row in the **Links** tab to open it. If the linked span is in the same trace, Axiom selects it in place. If it’s in another trace, Axiom opens that trace with the span selected.
+
+Each row in the **Links** tab shows the following details:
+
+- The span name and service appear on the left, and the start time relative to the selected span appears on the right (for example, `+94.8ms` or `-5m`).
+- A failed span appears in red with its status message below it.
+- A link target that Axiom doesn't find displays its span ID and **Not found**.
+- In **Links to**, each link's attributes (for example, `messaging.message.id`) appear under its row.
+
+### Search limits
+
+Axiom applies the following limits when searching for linked spans:
+
+- **Linked from** searches the trace's own dataset from the start of the trace up to 24 hours after the trace ends. Axiom first searches up to 1 hour after the trace and shows those results, then extends the search to 24 hours. Spans that link to the trace more than 24 hours after the trace ends don't appear. If Axiom finds no links, the panel states how far it searched.
+- **Links to** looks up linked spans in other traces up to 1 day before the trace starts.
+- If a trace has more links than Axiom displays, a warning appears. Query the dataset directly to see all links.
