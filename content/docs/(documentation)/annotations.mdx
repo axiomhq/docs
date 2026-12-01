@@ -15,6 +15,7 @@ Annotations show when deployments, outages, or other configured events happened 
 - [Create a dataset in Axiom](/reference/datasets#create-dataset) where you send your data.
 - [Send data](/send-data/methods) to your Axiom dataset.
 - To view annotations in Console, use an account with permission to read annotations.
+- To view monitor annotations, also use an account with permission to read monitors and query every dataset attached to the annotation.
 - For API requests and GitHub Actions, [create an API token](/reference/tokens) with the annotation permissions for the operations you use: create, read, update, or delete.
 
 ## Show and hide annotations in Console
@@ -45,9 +46,23 @@ Threshold and anomaly monitor charts show annotations for the monitor’s datase
 
 Your selections aren't saved with the monitor.
 
+In **Recent activity**, Console hides annotations from that same monitor because the chart already shows its alert history. Annotations from other monitors remain available.
+
 ## Create annotations
 
-Create annotations with a [GitHub Action](#create-annotations-with-github-actions) or the [Axiom API](#create-annotations-using-axiom-api). The [Axiom Vercel integration](/apps/vercel) also creates annotations when deployments complete.
+Create annotations from a [monitor](#monitor-annotations), with a [GitHub Action](#create-annotations-with-github-actions), or with the [Axiom API](#create-annotations-using-axiom-api). The [Axiom Vercel integration](/apps/vercel) also creates annotations when deployments complete.
+
+### Monitor annotations
+
+Turn on **Create annotations** in a monitor's **Notification settings** to record its trigger and recovery activity. For the steps, see [Create annotations from monitors](/monitor-data/configure-monitors#create-annotations-from-monitors).
+
+Each run creates at most one `monitor-alert-triggered` annotation and one `monitor-alert-resolved` annotation for the queried datasets. Results from different groups share the same annotation for each event type. Each annotation links to the monitor. Its description includes event counts, named levels, and the monitor's description.
+
+Counts describe the monitor events selected by its alert settings and rate limits. A recovery annotation means that one or more results recovered. Other groups can still be in alert.
+
+For threshold and anomaly monitors, **Repeat alerts** and **Notify on resolve** also control which events produce annotations. Silences mute notifications while annotation creation continues. Annotations share the monitor notification rate limits. Delivery is best effort, so trigger and recovery annotations do not always form pairs.
+
+Viewing monitor annotations requires permission to read annotations and monitors, and query every attached dataset. These permissions apply in Console and the API. If a source dataset is deleted, its name stays on the annotation for permission checks.
 
 ### Create annotations with GitHub Actions
 
@@ -123,7 +138,7 @@ curl -X 'GET' 'https://api.axiom.co/v2/annotations' \
 <ReplaceToken />
 </Info>
 
-Without filters, this endpoint returns all annotations in your organization. Use the following parameters to filter by time range, dataset, or type:
+Without filters, this endpoint returns the annotations in your organization that you have permission to read. Use the following parameters to filter by time range, dataset, or type:
 
 - `start` is an RFC 3339 timestamp that specifies the beginning of the time interval.
 - `end` is an RFC 3339 timestamp that specifies the end of the time interval.
