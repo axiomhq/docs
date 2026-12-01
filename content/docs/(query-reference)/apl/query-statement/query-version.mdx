@@ -1,0 +1,131 @@
+---
+title: 'Query version'
+description: 'Select which version of APL semantics a query runs with, and see what changes in query version 2026-09-25.'
+keywords: ['axiom documentation', 'documentation', 'axiom', 'query version', 'typed aggregations', '2026-09-25', '2025-12-10']
+---
+
+{/* TODO before merge: replace every DECLARATION placeholder with the real syntax, confirm the rules under Syntax, and add the switch date. Don't merge before axiom#20639 and APL#184 are deployed. */}
+
+Every Axiom organization has a query version. The query version decides how APL evaluates a query, for example which type an aggregation returns. A query can declare a query version at the top. The declared version applies to that query only and overrides the organization's version.
+
+## Syntax
+
+```kusto
+DECLARATION;
+['sample-http-logs']
+| summarize max(_time)
+```
+
+- Put the declaration before any other statement in the query.
+- An unknown version returns the error `unknown query version`.
+
+## Available versions
+
+| Version | What changes |
+| --- | --- |
+| `2025-12-10` | The baseline. Aggregations such as `sum`, `min`, `max` and `percentile` return floating-point numbers. |
+| `2026-09-25` | Aggregations keep the type of their input, and type checks are stricter. See [Changes in 2026-09-25](#changes-in-2026-09-25). |
+
+Under `2026-09-25`, typed aggregations are fixed by the query version, and setting the [`typed_aggregations`](/apl/query-statement/set-statement) option returns an error.
+
+## Check how a query behaves on a new version
+
+To check a query before your organization moves to a new version, add the declaration at the top of the query and run it. Compare the result with the result of the same query without the declaration.
+
+## Changes in 2026-09-25
+
+Three things change:
+
+1. **Aggregations keep the type of their input.** `sum`, `avg`, `min`, `max` and `percentile` return an integer, a duration or a timestamp where they used to return a floating-point number. Results look different in the response, and calculations on them can give a different value: dividing two whole numbers drops the fraction, and a duration divided by a number stays a duration.
+2. **Columns that hold more than one type are handled explicitly.** Aggregating a column of numbers and strings adds a warning that the strings are ignored. `min`, `max` and `percentile` over a column of strings and timestamps are rejected.
+3. **Type checks are stricter.** Combinations with no defined result are rejected: a timestamp or a duration with a plain number, an integer with a float in `coalesce`, `max_of` and `min_of`, `dayofweek()` with a duration, and a `_time` column that isn't a timestamp.
+
+The last column of the table in [Queries that return a different value](#queries-that-return-a-different-value) shows how to write a query so that it keeps returning what it returned before. Unless marked, those forms give the same result on `2025-12-10` and `2026-09-25`, so you can apply them before your organization moves.
+
+### Result types of aggregations
+
+| Aggregation | Input column | 2025-12-10 | 2026-09-25 |
+| --- | --- | --- | --- |
+| `sum`, `sumif`, `sumw` | integer | float | integer |
+| | timespan | float (nanoseconds) | timespan |
+| `avg`, `avgif`, `avgw` | timespan | float (nanoseconds) | timespan |
+| | datetime | float (nanoseconds since 1970) | datetime |
+| `min`, `max`, `minif`, `maxif` | integer | float | integer |
+| | timespan, datetime | float | timespan, datetime |
+| | string, boolean | error | string, boolean |
+| `percentile`, `percentileif`, `percentilew` | integer, timespan, datetime | float | integer, timespan, datetime |
+| `percentiles_array` and its `if` and `w` forms | integer, timespan, datetime | array of floats | array of integers, timespans, datetimes |
+| `histogram` | integer, timespan, datetime | bucket bounds are floats | bucket bounds have the input type |
+| `make-series` with the aggregations above | | series of floats | series of typed values |
+
+These don't change: `count`, `countif`, `dcount`, `dcountif`, `stdev`, `variance`, `rate`, `topk`, `make_list`, `make_set`, `arg_min` and `arg_max` with two or more arguments, `avg` of numbers (still a float), and every aggregation over a float column.
+
+How the values look in a query response:
+
+| Result | 2025-12-10 | 2026-09-25 |
+| --- | --- | --- |
+| `max(_time)` | `1.708734e+18`, type `float` | `"2024-02-24T00:20:00Z"`, type `datetime` |
+| `avg(duration)` | `2.5e+09`, type `float` | `"2.5s"`, type `timespan` |
+| `sum(requests)` | `7`, type `float` | `7`, type `integer` |
+
+A typed result has the same form as the field it was computed from. Sums of large integers are exact. On `2025-12-10`, they were rounded above 2^53.
+
+For `histogram` over an integer column, the bucket bounds are whole numbers, so bucket edges can move. For example, `from: 1, to: 2.5` becomes `from: 1, to: 3`.
+
+### Queries that return a different value
+
+These queries run on both versions but return a different value. Nothing fails, so nothing points you to them. Check them first.
+
+| Pattern | 2025-12-10 | 2026-09-25 | To keep the old behavior |
+| --- | --- | --- | --- |
+| Dividing an integer aggregate by an integer: `sum(x) / count()`, `(max(x) + min(x)) / 2`, `sum(bytes) / 1024` | `2.33` | `2` (the fraction is dropped) | `todouble(sum(x)) / count()`, `sum(bytes) / 1024.0` |
+| Dividing a duration by a number to change its unit: `avg(duration) / 1000000` | `2500` (milliseconds as a number) | `2.5µs` (still a duration) | `avg(duration / 1ms)` |
+| Subtracting two timestamps: `max(_time) - min(_time)` | `1.2e+12` (nanoseconds) | `20m0s` (a duration) | `(max(_time) - min(_time)) / 1ns` (2026-09-25 only) |
+| `tostring()` or `strcat()` of a duration or timestamp aggregate | `"2.5e+09"`, `"1.708734e+18"` | `"2.5s"`, `"2024-02-24T00:20:00Z"` | `tostring(todouble(avg(duration)))`, `tostring(max(unixtime_nanoseconds_fromdatetime(_time)))` |
+| `todouble()` or `toreal()` of a timestamp aggregate: `todouble(max(_time))` | nanoseconds since 1970 | seconds since 1970 | `max(unixtime_nanoseconds_fromdatetime(_time))` |
+| `todatetime()` of an integer aggregate that holds seconds: `todatetime(max(created_at))` | read as seconds | read as nanoseconds (a date in 1970) | `unixtime_seconds_todatetime(max(created_at))` |
+| `coalesce(max(_time), 0)`, `iff(cond, max(_time), 0)` | a number | a datetime, or a column of mixed types | `coalesce(max(unixtime_nanoseconds_fromdatetime(_time)), 0)` |
+| `pack()` and `pack_array()` holding these aggregates | numbers | typed values (strings in JSON for timestamps) | Aggregate the number instead: `max(unixtime_nanoseconds_fromdatetime(_time))` |
+| `coalesce`, `max_of` or `min_of` with a field from a map or JSON first and a whole number after it: `coalesce(data.price, 0)` | `1.5`. `max_of` and `min_of` failed when the value wasn't a whole number. | `1`: the value is converted to the type of the number, which drops the fraction | `coalesce(data.price, 0.0)` |
+
+Ratios of two counts, such as `countif(failed) / count()`, already drop the fraction on `2025-12-10`. They don't change.
+
+To change the unit of a duration, divide by a duration literal inside the aggregation: `avg(duration / 1ms)`. Use `1us` for microseconds (was `/ 1000`), `1ms` for milliseconds (was `/ 1000000`) and `1s` for seconds (was `/ 1000000000`). The same applies to `sum`, `min`, `max` and `percentile`.
+
+To get a timestamp as a number, convert it inside the aggregation with `unixtime_seconds_fromdatetime`, `unixtime_milliseconds_fromdatetime`, `unixtime_microseconds_fromdatetime` or `unixtime_nanoseconds_fromdatetime`. For example, `max(unixtime_milliseconds_fromdatetime(_time))`. Each returns whole units since 1970. `2025-12-10` returned nanoseconds, so `unixtime_nanoseconds_fromdatetime` keeps the old value.
+
+Aggregating a column that holds both numbers and strings adds a warning to the response: `values of type 'string' are ignored`.
+
+### Queries that are rejected
+
+The last column shows what to write on `2026-09-25`. Forms that combine an aggregate with a duration literal, such as `max(_time) - 1s` and `avg(duration) + 1h`, are accepted only on `2026-09-25`. Change those when your organization moves.
+
+| Pattern | Example | Use instead |
+| --- | --- | --- |
+| A numeric function on a duration or timestamp aggregate: `round`, `ceiling`, `sqrt`, `log10`, `pow`, `isnan` | `round(avg(duration) / 1000000, 2)` | `round(avg(duration / 1ms), 2)` |
+| `isnan()` on an integer aggregate | `isnan(sum(x))` | Remove the check. An integer can't be NaN. |
+| Arithmetic between a timestamp aggregate and a number | `max(_time) / 1000000`, `max(_time) - 1000` | `max(unixtime_milliseconds_fromdatetime(_time))` (whole milliseconds), `max(_time) - 1s` |
+| Adding or subtracting a number and a duration aggregate, or taking a remainder | `avg(duration) + 1` | `avg(duration) + 1h` |
+| `unixtime_seconds_todatetime`, `unixtime_milliseconds_todatetime` or `unixtime_microseconds_todatetime` on a timestamp aggregate | `unixtime_milliseconds_todatetime(max(_time) / 1000000)` | `todatetime(max(_time))` |
+| `bin()` of a number with a duration bucket, or of a duration or timestamp with a number bucket | `bin(avg(x), 1h)`, `bin(max(duration), 10)` | Use a bucket of the same kind as the value. |
+| `arg_min` or `arg_max` with one argument | `arg_max(_time)` | `max(_time)` |
+| `coalesce`, `max_of`, `min_of` mixing an integer with a float | `coalesce(sum(x), 0.0)` | `coalesce(todouble(sum(x)), 0.0)` |
+| `dayofweek()` compared with a duration using `==`, `in` or `between` | `dayofweek(_time) == 1d` | `dayofweek(_time) == 1`. The old form compared the day number with a duration in nanoseconds. |
+| `_time` assigned a value that isn't a timestamp in `summarize` | `summarize count() by _time = bin(x, 10)`, `summarize _time = max(x) by host` | Use another column name, or wrap the value in `todatetime()`. |
+| Comparing a timestamp with a duration | `max(_time) > 1s` | Compare values of the same kind. |
+| `min`, `max` or `percentile` over a column that holds both strings and timestamps | `max(mixed_column)` | `max(todatetime(mixed_column))` |
+
+### What becomes possible
+
+These failed or were awkward on `2025-12-10`:
+
+- `min` and `max` work on string and boolean columns.
+- Date functions accept a timestamp aggregate directly: `format_datetime(max(_time), 'yyyy-MM-dd')`, `datetime_diff('second', max(_time), min(_time))`, `bin(min(_time), 1d)`, `max(_time) - 1h`.
+- `now() - max(_time)` is a duration.
+- `avg(duration) > 2s` compares against a duration literal.
+
+## Saved queries, monitors, views and dashboards
+
+Before your organization moves to `2026-09-25`, Axiom updates the queries in your saved queries, monitors, views and dashboards. Each updated query starts with a declaration of `2026-09-25`, and the query itself is changed so that it returns the same results as before.
+
+Axiom can't update queries that your own code sends to the [Axiom API](/restapi/query). Update that code before your organization moves.
