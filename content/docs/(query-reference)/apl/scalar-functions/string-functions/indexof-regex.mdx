@@ -16,7 +16,7 @@ All regex functions of APL use the [RE2 regex syntax](https://github.com/google/
 ### Syntax
 
 ```kusto
-indexof_regex(string, match [, start [, occurrence [, length]]])
+indexof_regex(string, match [, start [, length [, occurrence]]])
 ```
 
 ### Parameters
@@ -25,19 +25,20 @@ indexof_regex(string, match [, start [, occurrence [, length]]])
 | ---------- | ------ | -------- | --- |
 | string     | string | Yes       | The input text to inspect. |
 | match      | string | Yes       | The regular expression pattern to search for. |
-| start      | int    |          | The zero-based index in the string where to begin the search. Defaults to `0`. A negative value returns `null`. |
-| occurrence | int    |          | Which instance of the pattern to match. Defaults to `1` if not specified. |
-| length     | int    |          | The number of characters to search through. Use `-1` to search to the end of the string. |
+| start      | int    |          | The zero-based index in the string where to begin the search. Defaults to `0`. A negative value counts back from the end of the string. For example, `-3` searches the last three characters of the string. |
+| length     | int    |          | The number of characters to search through, beginning at `start`. Defaults to `-1`, which searches to the end of the string. |
+| occurrence | int    |          | Which instance of the pattern to match. Defaults to `1`. |
 
 ### Returns
 
-The function returns the position (starting at zero) where the pattern first matches within the string. If the pattern isn’t found, the result is `-1`.
+The function returns the position (starting at zero) where the pattern first matches within the string. If you set `occurrence`, the function returns the position of that instance of the pattern. The position counts from the beginning of the string, including when you set `start`. If the pattern isn’t found, the result is `-1`.
+
+If a negative `start` value reaches back past the beginning of the string, the search begins at the beginning of the string.
 
 The function returns `null` in the following cases:
 
-- The `start` value is negative.
-- The `occurrence` value is less than 1.
 - The `length` is set to a value below `-1`.
+- The `occurrence` value is less than 1.
 
 ## Use case examples
 
