@@ -60,7 +60,6 @@
 - [Query reference overview](https://axiom.co/docs/apl/overview.md): This section explains how to write text-based queries in Axiom.
 - [Declare query_parameters](https://axiom.co/docs/apl/query-statement/declare-query-parameters.md): This page explains how to declare query parameters in APL.
 - [Let statement](https://axiom.co/docs/apl/query-statement/let-statement.md): This page explains how to bind variables, tabular expressions, and user-defined functions with the let statement in APL.
-- [Set statement](https://axiom.co/docs/apl/query-statement/set-statement.md): The set statement is used to set a query option in your APL query.
 - [Special field attributes](https://axiom.co/docs/apl/reference/special-field-attributes.md): This page explains how to implement special fields within APL queries to enhance the functionality and interactivity of datasets. Use these fields in APL queries to add unique behaviors to the Axiom user interface.
 - [Array functions](https://axiom.co/docs/apl/scalar-functions/array-functions.md): This section explains how to use array functions in APL.
 - [array_concat](https://axiom.co/docs/apl/scalar-functions/array-functions/array-concat.md): This page explains how to use the array_concat function in APL.
