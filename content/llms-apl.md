@@ -126,9 +126,13 @@
 - [startofmonth](https://axiom.co/docs/apl/scalar-functions/datetime-functions/startofmonth.md): This page explains how to use the startofmonth function in APL.
 - [startofweek](https://axiom.co/docs/apl/scalar-functions/datetime-functions/startofweek.md): This page explains how to use the startofweek function in APL.
 - [startofyear](https://axiom.co/docs/apl/scalar-functions/datetime-functions/startofyear.md): This page explains how to use the startofyear function in APL.
+- [unixtime_microseconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-microseconds-fromdatetime.md): This page explains how to use the unixtime_microseconds_fromdatetime function in APL.
 - [unixtime_microseconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-microseconds-todatetime.md): This page explains how to use the unixtime_microseconds_todatetime function in APL.
+- [unixtime_milliseconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-milliseconds-fromdatetime.md): This page explains how to use the unixtime_milliseconds_fromdatetime function in APL.
 - [unixtime_milliseconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-milliseconds-todatetime.md): This page explains how to use the unixtime_milliseconds_todatetime function in APL.
+- [unixtime_nanoseconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-nanoseconds-fromdatetime.md): This page explains how to use the unixtime_nanoseconds_fromdatetime function in APL.
 - [unixtime_nanoseconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-nanoseconds-todatetime.md): This page explains how to use the unixtime_nanoseconds_todatetime function in APL.
+- [unixtime_seconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-seconds-fromdatetime.md): This page explains how to use the unixtime_seconds_fromdatetime function in APL.
 - [unixtime_seconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-seconds-todatetime.md): This page explains how to use the unixtime_seconds_todatetime function in APL.
 - [week_of_year](https://axiom.co/docs/apl/scalar-functions/datetime-functions/week-of-year.md): This page explains how to use the week_of_year function in APL.
 - [GenAI functions](https://axiom.co/docs/apl/scalar-functions/genai-functions.md): This page provides an overview of GenAI functions in APL for analyzing and processing GenAI conversation data.
