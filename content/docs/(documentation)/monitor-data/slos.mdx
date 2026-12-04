@@ -1,0 +1,184 @@
+---
+title: 'Service level objectives (SLOs)'
+description: 'This page explains how to define service level objectives (SLOs) in Axiom, track their error budgets, and get alerts when an SLO is at risk.'
+sidebarTitle: 'SLOs'
+keywords: ['axiom documentation', 'documentation', 'axiom', 'slo', 'slos', 'service level objective', 'sli', 'service level indicator', 'error budget', 'burn rate', 'monitors', 'alerts']
+---
+
+A service level objective (SLO) is a reliability target for a service, measured over a rolling window. For example, 99.9% of checkout requests succeed over 30 days.
+
+An SLO has the following parts:
+
+- **Service level indicator (SLI):** A query that measures how well the service performs, such as the number of requests that succeeded out of all requests.
+- **Target:** The share of good events or good time that the SLO must keep, such as 99.9%.
+- **Window:** The rolling time range that Axiom measures the target over, such as the last 30 days.
+- **Error budget:** How much can go wrong in the window before the SLO fails. A 99.9% target over 30 days allows 0.1% of events to fail, or about 43 minutes of bad time.
+
+Axiom records the SLI at a regular interval, keeps the results, and shows how much of the error budget is left. Alerts on the SLO tell you when the budget is used faster than expected, or when the SLO fails.
+
+<Info>
+SLOs are in public preview. For more information, see [Feature states](/platform-overview/roadmap#feature-states).
+</Info>
+
+## Kinds of SLI
+
+When you create an SLO, choose the kind of SLI. You can’t change the kind after you create the SLO.
+
+- **Event-based:** The share of events that are good, such as requests that didn’t return a server error. The SLI counts good events and all events each time it runs. Use an event-based SLI when every event matters equally.
+- **Time-based:** The share of time that a condition is met, such as the minutes when p95 latency stayed below 800 ms. Each time the SLI runs, it returns one value and Axiom checks the value against the condition. The interval counts as good when the condition is met. Use a time-based SLI when what matters is how long the service was healthy, not how many events it handled.
+
+## Create SLO
+
+To create an SLO, follow these steps:
+
+1. Click **SLOs** in the sidebar, and then click **New SLO**.
+1. Name your SLO and add a description.
+1. Select **Event-based** or **Time-based**.
+1. Write the SLI query in Axiom Processing Language (APL) or Metrics Processing Language (MPL), and then click **Run** to preview the results. For the requirements of each kind of SLI, see [SLI queries](#sli-queries).
+1. For a time-based SLI, in **Good when**, set the condition that a value must meet to count as good. For example, below 800 ms.
+1. Configure the SLO using the following options:
+    - **Run every** is how often Axiom records the SLI. Each run reads the data of the period since the previous run.
+    - **Target** is the share of good events or good time that the SLO must keep. Common targets are 99%, 99.5%, 99.9%, 99.95%, and 99.99%.
+    - **Window** is the rolling time range that Axiom measures the target over. The possible values are 7, 14, 28, 30, and 90 days.
+
+    **Error budget** shows how much can go wrong in the window with these settings. The preview below the settings shows the SLI and the error budget over the preview’s time range.
+1. Optional: In the settings panel, configure the following:
+    - **Evaluation** sets a delay that Axiom waits after each period ends before it records the SLI. Use a delay when your data arrives late. For more information, see [Delay](#delay).
+    - **Backfill** sets how many days of history Axiom records when you create the SLO. For more information, see [Backfill](#backfill).
+    - **Labels** organizes your SLOs. For more information, see [Resource labels](/reference/resource-labels).
+1. Optional: In **Alerts**, change or add alerts. A new SLO starts with three alerts: 2% of the budget used within 1 hour, SLO failing, and no results for 1 hour. For more information, see [Alerts](#alerts).
+1. Click **Create SLO**.
+
+You have created an SLO. Axiom records the SLI every time the interval passes, and the SLO page shows the SLI, the error budget, and the burn rate.
+
+## SLI queries
+
+Each kind of SLI expects a different query result.
+
+### Event-based SLI in APL
+
+Write one query that returns two numeric columns named `good` and `total`. For example, the following query counts the requests that didn’t return a server error:
+
+```kusto
+['http-logs']
+| where route startswith '/api/checkout'
+| summarize good = countif(status < 500), total = count()
+```
+
+Don’t bin the results by time. Axiom runs the query once for each interval, so each run already covers one period.
+
+### Event-based SLI in MPL
+
+Write two queries named `good` and `total`. Each query returns a single value and ends with `align using <function>`. For example, the `total` query counts the spans of a service, and the `good` query counts the spans that didn’t end in an error.
+
+### Time-based SLI
+
+Write one query that returns one numeric column, in APL or MPL. For example, the following query returns the p95 latency of the period:
+
+```kusto
+['http-logs']
+| where route startswith '/api/checkout'
+| summarize percentile(duration_ms, 95)
+```
+
+Don’t bin the results by time. Axiom checks the value of each run against the condition of the SLO.
+
+### Groups
+
+To measure an APL SLI separately for each value of a column, group the results with `by`. For example, the following query returns one row for each endpoint:
+
+```kusto
+['http-logs']
+| summarize good = countif(status < 500), total = count() by endpoint
+```
+
+Each group has its own error budget, so a small endpoint that fails can’t hide in the total of a large one. An SLI can return at most 20 groups. A run that returns more groups fails.
+
+## How Axiom records the SLI
+
+Axiom records the SLI with a recording rule that the SLO owns. Each run reads the data of one interval and stores the results as rows in the SLOs dataset of your region, such as `axiom-slos-cloud.us-east-1.aws`. Axiom computes the SLO, its error budget, and its alerts from these rows.
+
+Each row holds the columns of the query result, such as `good` and `total`, and the following fields:
+
+| Field | Description |
+| --- | --- |
+| `_time` | The time of the run. |
+| `rule_id` | The ID of the recording rule that recorded the row. |
+| `rule_name` | The name of the SLO. |
+| `query_name` | The name of the query: `sli`, `good`, or `total`. |
+| `window_seconds` | The length of the period the row covers, in seconds. |
+| `interval_seconds` | How often the rule runs, in seconds. |
+| `evaluation_timestamp` | The time of the run, as a string. |
+
+You can query the SLOs dataset like any other dataset. For example, the following query returns the share of good events per day of the rule `RULE_ID`:
+
+```kusto
+['axiom-slos-cloud.us-east-1.aws']
+| where rule_id == 'RULE_ID'
+| summarize good = sum(good), total = sum(total) by bin(_time, 1d)
+| extend sli = 100.0 * good / total
+```
+
+To find the IDs of the recording rules of an SLO, retrieve the SLO with the API. For more information, see [Retrieve SLO](/restapi/endpoints/getSLO).
+
+### Delay
+
+If your data arrives late, a run can miss events that belong to its period. To wait for late events, set a delay. Axiom then records each period after the delay has passed.
+
+### Backfill
+
+When you create an SLO, Axiom can record the history of the SLI before the first run, so the SLO and its alerts work from the start. You can backfill up to 30 days. Axiom records the history in one pass before the first run, and the backfill counts as query usage once.
+
+If the history is too large to record, Axiom skips the backfill and the SLO starts with the first run.
+
+## Change SLO
+
+To change an SLO, click **SLOs** in the sidebar, select the SLO, and then click **Edit SLO**.
+
+When you change the query or the interval of the SLI, Axiom starts a new version of the SLI with a new recording rule. Axiom asks whether to backfill the new version:
+
+- **Backfill** records the history of the new version, up to 30 days, so that the SLO judges its whole window by the new definition.
+- **Keep earlier results** keeps the results that the previous version recorded. The new version records from now on.
+
+Other changes, such as the name, the delay, the target, or the window, don’t start a new version. Axiom computes the SLO from the recorded rows when you read it, so a new target or window applies to the whole history.
+
+## Alerts
+
+An SLO alert notifies you when a condition on the SLO holds. Each alert is a monitor that the SLO owns. The monitor reads only the rows of the SLO in the SLOs dataset.
+
+You can add the following types of alert:
+
+| Type | Alerts when |
+| --- | --- |
+| Budget rate | A share of the error budget is used within a time window. For example, 2% of the budget within 1 hour. |
+| Burn rate | The error rate over a time window is a multiple of what the target allows. For example, 10 times over 1 hour. A burn rate of 1 uses the budget exactly over the SLO window. |
+| SLO failing | The error budget of the window is used up. Optionally, it alerts in advance when the budget would be used up within a time if the recent error rate continues. |
+| Stopped reporting | The SLO has recorded nothing usable for a time, such as 1 hour. Without this alert, an SLO that stops receiving data looks healthy. |
+| New group | A group records its first result. Only available for SLIs that group by one column. |
+
+To add an alert, edit the SLO, click the type of alert in **Alerts**, configure it, and then click **Add notifier** to select how you want to receive notifications. For more information, see [Notifiers](/monitor-data/notifiers-overview). An SLO can have at most 20 alerts.
+
+When the SLI groups its results, each alert checks every group and notifies separately for each one.
+
+### Monitors of SLO alerts
+
+The monitors of SLO alerts appear in the list of monitors with the name of the SLO and the alert, such as `Checkout availability: 2% of budget in 1h`. The page of each monitor links to its SLO.
+
+The SLO manages its monitors. To change or delete the monitor of an alert, edit the SLO. The monitors API returns the ID of the owning SLO in the `sloId` field, and doesn’t allow you to update or delete these monitors.
+
+When you delete an SLO, Axiom deletes its monitors and stops its recording rules. The rows that the rules recorded stay in the SLOs dataset.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Target | Above 0% and below 100% |
+| Window | 1 to 90 days. The console offers 7, 14, 28, 30, and 90 days. |
+| Groups per SLI | 20 |
+| Backfill | Up to 30 days |
+| Alerts per SLO | 20 |
+| Stopped reporting alert | Waits at most 7 days |
+
+## Manage SLOs with the API
+
+To create and manage SLOs programmatically, use the SLO endpoints of the Axiom API. For more information, see [Create SLO](/restapi/endpoints/createSLO).

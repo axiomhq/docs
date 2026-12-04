@@ -4407,6 +4407,218 @@
           }
         }
       }
+    },
+    "/slos": {
+      "get": {
+        "description": "Lists SLOs in the organization, sorted by name. Only returns SLOs whose SLI reads datasets visible to the caller.",
+        "tags": [
+          "SLOs"
+        ],
+        "operationId": "getSLOs",
+        "responses": {
+          "200": {
+            "description": "SLOs visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SLOWithId"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "monitors|read"
+            ]
+          }
+        ],
+        "x-axiom-preview": true
+      },
+      "post": {
+        "description": "Creates an SLO and starts the recording rule that records its SLI. An event-based SLI query must return numeric good and total columns, and a time-based one a single numeric column. The caller needs query access to the datasets it reads.",
+        "tags": [
+          "SLOs"
+        ],
+        "operationId": "createSLO",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SLO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Created SLO.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SLOWithId"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "monitors|create"
+            ]
+          }
+        ],
+        "x-axiom-preview": true
+      }
+    },
+    "/slos/{id}": {
+      "get": {
+        "description": "Retrieves an SLO by ID. Returns `404` if the SLO doesn't exist or the caller can't query the datasets its SLI reads.",
+        "tags": [
+          "SLOs"
+        ],
+        "operationId": "getSLO",
+        "parameters": [
+          {
+            "description": "SLO ID.",
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SLO.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SLOWithId"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "monitors|read"
+            ]
+          }
+        ],
+        "x-axiom-preview": true
+      },
+      "put": {
+        "description": "Replaces an SLO's configuration with the request body, so omitted fields reset to their defaults. Changing the SLI query or the interval starts a new recording rule.",
+        "tags": [
+          "SLOs"
+        ],
+        "operationId": "updateSLO",
+        "parameters": [
+          {
+            "description": "SLO ID.",
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SLO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated SLO.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SLOWithId"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "monitors|update"
+            ]
+          }
+        ],
+        "x-axiom-preview": true
+      },
+      "delete": {
+        "description": "Deletes an SLO and stops its recording rule. The rows the rule recorded stay.",
+        "tags": [
+          "SLOs"
+        ],
+        "operationId": "deleteSLO",
+        "parameters": [
+          {
+            "description": "SLO ID.",
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "SLO deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "monitors|delete"
+            ]
+          }
+        ],
+        "x-axiom-preview": true
+      }
     }
   },
   "components": {
@@ -6956,6 +7168,10 @@
               "NewValues"
             ],
             "example": "Threshold"
+          },
+          "sloId": {
+            "type": "string",
+            "description": "ID of the SLO that owns this monitor as an alert. The SLO manages the monitor, so it cannot be updated or deleted here. The server sets it, and a value in a request is ignored."
           }
         }
       },
@@ -11546,6 +11762,301 @@
             "example": "7d602976-a160-460b-8edd-ed52f433638e"
           }
         }
+      },
+      "SLIQuery": {
+        "type": "object",
+        "description": "A named query an SLI records. Its type, APL or MPL, is detected from the query text.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Query name, stored as query_name on every recorded row. An SLI is one query named `sli`, or two named `good` and `total`.",
+            "example": "sli"
+          },
+          "query": {
+            "type": "string",
+            "description": "APL or MPL query. For a time-based SLI the single `sli` query returns one numeric column. Otherwise the `sli` query returns numeric good and total columns. The `good` and `total` queries each return a single value, for MPL by ending in `align using <function>`.",
+            "example": "['logs'] | summarize good = countif(status < 500), total = count()"
+          },
+          "queryType": {
+            "type": "string",
+            "enum": [
+              "apl",
+              "mpl"
+            ],
+            "description": "Language of the query. Detected from the query text when omitted."
+          },
+          "apl": {
+            "type": "string",
+            "description": "Same as query. Read when query is empty."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "SLICondition": {
+        "type": "object",
+        "description": "When the value of a time-based SLI is good, such as `< 800`.",
+        "properties": {
+          "operator": {
+            "type": "string",
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">="
+            ],
+            "example": "<"
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "example": 800
+          }
+        },
+        "required": [
+          "operator",
+          "threshold"
+        ]
+      },
+      "SLI": {
+        "type": "object",
+        "description": "The service level indicator an SLO records. Each run reads one interval of data and stores one row per query.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "event",
+              "time"
+            ],
+            "description": "`event` records good and total counts. `time` records one value per run and judges it against the condition. Defaults to `event` on create, and to the SLO's current kind on update. The kind cannot be changed once the SLO exists."
+          },
+          "condition": {
+            "$ref": "#/components/schemas/SLICondition"
+          },
+          "queries": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/SLIQuery"
+            }
+          }
+        },
+        "required": [
+          "queries"
+        ]
+      },
+      "SLOAlert": {
+        "type": "object",
+        "description": "A condition on an SLO that notifies when it holds. It is evaluated by a monitor the SLO owns.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the alert's monitor. Send it on update to keep the monitor, and leave it out to create a new alert."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "budget_rate",
+              "burn_rate",
+              "slo_failing",
+              "stopped_reporting",
+              "new_group"
+            ],
+            "description": "`budget_rate` fires when `budgetPercent` of the error budget is used within `windowMinutes`. `burn_rate` fires when the error rate over `windowMinutes` is at least `burnRate` times what the target allows. `slo_failing` fires when the error budget of the SLO window is used up, or, with `windowMinutes`, when it would be if the last `windowMinutes` repeat. `stopped_reporting` fires when nothing usable was recorded for `windowMinutes`. `new_group` fires when a group records its first result, and needs an SLI that groups by one column. The type cannot be changed once the alert exists."
+          },
+          "budgetPercent": {
+            "type": "number",
+            "format": "double",
+            "description": "Percent of the error budget a `budget_rate` alert fires at.",
+            "example": 2
+          },
+          "burnRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Multiple of the allowed error rate a `burn_rate` alert fires at.",
+            "example": 10
+          },
+          "windowMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Time the `budget_rate` and `burn_rate` alerts measure over, and the `stopped_reporting` alert waits for, in minutes. An `slo_failing` alert looks ahead by it, up to the SLO window, and checks only the SLO window when it is left out.",
+            "example": 60
+          },
+          "intervalMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "How often the alert's monitor runs, in minutes.",
+            "example": 5
+          },
+          "notifierIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Notifiers of the alert's monitor. Optional."
+          }
+        },
+        "required": [
+          "type",
+          "intervalMinutes"
+        ]
+      },
+      "SLO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the SLO.",
+            "example": "Checkout availability"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of the SLO."
+          },
+          "sli": {
+            "$ref": "#/components/schemas/SLI"
+          },
+          "intervalMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "How often the SLI is recorded, in minutes. Each run reads the last interval of data.",
+            "example": 5
+          },
+          "alerts": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/SLOAlert"
+            },
+            "description": "Alerts on the SLO. Each is a monitor the SLO owns. On update the list replaces the SLO's alerts, so an alert left out is deleted and one without an id is created."
+          },
+          "secondDelay": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Seconds to wait after the end of the interval before recording, to allow for ingestion delay.",
+            "example": 0
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Whether recording is paused."
+          },
+          "backfillDays": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 30,
+            "description": "Days of history to record when the SLO is created, or when an update changes the queries or the interval. Other updates ignore it. It is not returned.",
+            "example": 7
+          },
+          "target": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 100,
+            "exclusiveMaximum": true,
+            "description": "The share of good events, or of good time for a time-based SLI, the SLO must keep over its window, in percent. Defaults to 99.9.",
+            "example": 99.9
+          },
+          "windowDays": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Length in days of the rolling window the target is measured over. Defaults to 30.",
+            "example": 30
+          }
+        },
+        "required": [
+          "name",
+          "sli",
+          "intervalMinutes"
+        ]
+      },
+      "SLORuleVersion": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "description": "ID of the recording rule."
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the rule's rows start to count, backfill included. The zero time means from the beginning."
+          }
+        },
+        "required": [
+          "ruleId",
+          "from"
+        ]
+      },
+      "SLOWithId": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SLO"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "ID of the SLO."
+              },
+              "ruleId": {
+                "type": "string",
+                "description": "ID of the recording rule that records the SLI."
+              },
+              "slosDataset": {
+                "type": "string",
+                "description": "Dataset that holds the rows recorded for the SLO."
+              },
+              "ruleVersions": {
+                "type": "array",
+                "description": "Recording rules that recorded the SLI, oldest first.",
+                "items": {
+                  "$ref": "#/components/schemas/SLORuleVersion"
+                }
+              },
+              "datasets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Datasets the SLI reads from."
+              },
+              "lastError": {
+                "type": "string",
+                "description": "Error from the last failed recording run, if any."
+              },
+              "lastCheckTime": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Time the recording rule was last scheduled to run."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "createdBy": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        ]
       }
     }
   },
