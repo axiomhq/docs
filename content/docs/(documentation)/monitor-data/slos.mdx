@@ -127,6 +127,47 @@ When you create an SLO, Axiom can record the history of the SLI before the first
 
 If the history is too large to record, Axiom skips the backfill and the SLO starts with the first run.
 
+## View SLO
+
+To view an SLO, click **SLOs** in the sidebar, and then select the SLO. The SLOs list shows the status, the current SLI, and the error budget left of each SLO.
+
+The SLO page shows the following figures at the top:
+
+- **Current** is the SLI over the SLO window, compared with the target.
+- **Error budget left** is the share of the error budget that remains in the SLO window. For a grouped SLI, it’s the budget of the group with the least budget left.
+- **Burn rate (1h)** is how fast the last hour used the error budget, with the burn rate over the last 6 hours below it. A burn rate of 1 uses the budget exactly over the SLO window.
+- **Budget runs out** is when the error budget is used up if the burn rate of the last 6 hours continues.
+
+Below the figures, the SLO page shows the following charts. For a grouped SLI, each chart shows one chart per group, with the group that has the least budget left first. To show only some groups, filter the page by group.
+
+### Budget burndown
+
+The budget burndown chart shows how one SLO window spends its error budget, starting from 100%. A steep drop shows when the budget went.
+
+- When the time range is at least as long as the SLO window, the chart shows the window that ends with the time range.
+- When the time range is shorter than the SLO window, the chart starts a window where the time range starts. Axiom projects the rest of the window at the rate in the time range. If the projection falls below zero, the SLO is on track to fail.
+
+### SLI
+
+The SLI chart shows the SLI as Axiom recorded it, binned over the time range. Markers show where a new version of the SLI started.
+
+- For an event-based SLI, the chart shows the share of good events in each bin, with the target as a line.
+- For a time-based SLI, the chart shows the value that Axiom checked against the condition, with the condition as a line. When a bin holds several runs, the chart shows the worst run. Shading marks the time when the value broke the condition.
+
+A table below the chart shows the SLI of each group.
+
+### Error budget, rolling
+
+The rolling error budget chart shows the error budget left at each point in time, measured over the SLO window that ends at that point. Unlike the budget burndown, each point looks back over a full window. Below zero, the SLO was failing at that time.
+
+### Burn rate
+
+The burn rate chart shows the burn rate over the last hour and the last 6 hours at each point in time. A burn rate of 1 uses the error budget exactly over the SLO window. A higher burn rate uses the budget faster.
+
+### Time range
+
+All charts share one time range. By default, it’s the SLO window. To change it, select a quick range or custom dates in any chart.
+
 ## Change SLO
 
 To change an SLO, click **SLOs** in the sidebar, select the SLO, and then click **Edit SLO**.
@@ -160,7 +201,7 @@ When the SLI groups its results, each alert checks every group and notifies sepa
 
 The monitors of SLO alerts appear in the list of monitors with the name of the SLO and the alert, such as `Checkout availability: 2% of budget in 1h`. The page of each monitor links to its SLO.
 
-The SLO manages its monitors. To change or delete the monitor of an alert, edit the SLO. The monitors API returns the ID of the owning SLO in the `sloId` field, and doesn’t allow you to update or delete these monitors.
+The SLO manages the monitors of its alerts. To change an alert, edit the SLO, or click **Edit monitor** on the alert’s monitor. In the monitor editor, the query is read-only, and the change saves to the SLO. To delete an alert, remove it from the SLO. The monitors API returns the ID of the owning SLO in the `sloId` field, and returns a `409` error when you try to update or delete these monitors.
 
 When you delete an SLO, Axiom deletes its monitors and stops its recording rules. The rows that the rules recorded stay in the SLOs dataset.
 
