@@ -8,6 +8,8 @@ keywords: ['axiom documentation', 'documentation', 'axiom', 'query version', 'qu
 
 Every Axiom organization has a query version. The query version decides how APL evaluates a query, for example which type an aggregation returns. A query can select the newest query version with the [`set` statement](/apl/query-statement/set-statement), while your organization stays on an older one.
 
+Axiom is moving all organizations to query version `2026-09-25`. If the Organization settings page doesn't show a button to migrate to the new query version, your organization already uses `2026-09-25`.
+
 ## Syntax
 
 ```kusto
@@ -22,18 +24,12 @@ set query_version='2026-09-25';
 
 ## Available versions
 
-| Version | What changes |
-| --- | --- |
-| `2025-12-10` | The baseline. Aggregations such as `sum`, `min`, `max` and `percentile` return floating-point numbers. |
-| `2026-09-25` | Aggregations keep the type of their input, and type checks are stricter. See [Changes in 2026-09-25](#changes-in-2026-09-25). |
+| Version | Status | What changes |
+| --- | --- | --- |
+| `2025-12-10` | Axiom is moving all organizations from this version to `2026-09-25`. | The baseline. Aggregations such as `sum`, `min`, `max` and `percentile` return floating-point numbers. |
+| `2026-09-25` | The newest version. Your organization uses it if the Organization settings page doesn't show a button to migrate. | Aggregations keep the type of their input, and type checks are stricter. See [Changes in 2026-09-25](#changes-in-2026-09-25). |
 
 Under `2026-09-25`, typed aggregations are fixed by the query version, and setting the `typed_aggregations` option returns an error.
-
-## Check how a query behaves on the new version
-
-To check a query before your organization moves to `2026-09-25`, add `set query_version='2026-09-25';` at the top of the query and run it. Compare the result with the result of the same query without the `set` statement.
-
-The rewritten forms in the tables below are for `2026-09-25` only. Several of them are rejected on `2025-12-10`, where aggregates are still floats, for example `avg(duration) / 1ms`, `unixtime_nanoseconds_fromdatetime(max(_time))` and `max(_time) - 1s`. To try them before your organization moves, add the `set` statement.
 
 ## Changes in 2026-09-25
 
@@ -77,7 +73,7 @@ For `histogram` over an integer column, the bucket bounds are whole numbers, so 
 
 ### Queries that return a different value
 
-These queries run on both versions but return a different value. Nothing fails, so nothing points you to them. Check them first.
+These queries run on both versions but return a different value.
 
 | Pattern | 2025-12-10 | 2026-09-25 | To keep the old behavior |
 | --- | --- | --- | --- |
@@ -90,14 +86,6 @@ These queries run on both versions but return a different value. Nothing fails, 
 | `coalesce(max(_time), 0)`, `iff(cond, max(_time), 0)` | a number | a datetime, or a column of mixed types | `coalesce(unixtime_nanoseconds_fromdatetime(max(_time)), 0)` |
 | `pack()` and `pack_array()` holding these aggregates | numbers | typed values (strings in JSON for timestamps) | Pack the number instead: `unixtime_nanoseconds_fromdatetime(max(_time))`, `avg(duration) / 1ns` |
 | `coalesce`, `max_of` or `min_of` with a field from a map or JSON first and a whole number after it: `coalesce(data.price, 0)` | `1.5`. `max_of` and `min_of` failed when the value wasn't a whole number. | `1`: the value is converted to the type of the number, which drops the fraction | `coalesce(data.price, 0.0)` |
-
-Ratios of two counts, such as `countif(failed) / count()`, already drop the fraction on `2025-12-10`. They don't change.
-
-To change the unit of a duration, divide it by a duration literal: `avg(duration) / 1ms`. Use `1us` for microseconds (was `/ 1000`), `1ms` for milliseconds (was `/ 1000000`) and `1s` for seconds (was `/ 1000000000`). The result is a plain number. This works for any duration, for example `(max(_time) - min(_time)) / 1s`.
-
-To get a timestamp as a number, use `unixtime_seconds_fromdatetime`, `unixtime_milliseconds_fromdatetime`, `unixtime_microseconds_fromdatetime` or `unixtime_nanoseconds_fromdatetime`, for example `unixtime_milliseconds_fromdatetime(max(_time))`. Each returns whole units since 1970. `2025-12-10` returned nanoseconds, so `unixtime_nanoseconds_fromdatetime` keeps the old value.
-
-Aggregating a column that holds both numbers and strings adds a warning to the response: `values of type 'string' are ignored`.
 
 ### Queries that are rejected
 
@@ -131,4 +119,4 @@ These failed or were awkward on `2025-12-10`:
 
 Before your organization moves to `2026-09-25`, Axiom updates the queries in your saved queries, monitors, views and dashboards so that they return the same results as before.
 
-Axiom can't update queries that your own code sends to the [Axiom API](/restapi/query). Check those queries with `set query_version='2026-09-25';` and update them before your organization moves.
+Axiom can't update queries that your own code sends to the [Axiom API](/restapi/query). To get these queries ready before your organization moves, add `set query_version='2026-09-25';` to the top of each query, and update the query so that it returns the results your code expects. The query then runs on `2026-09-25` both before and after your organization moves.
