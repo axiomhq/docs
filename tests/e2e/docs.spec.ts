@@ -773,6 +773,45 @@ test('only the topmost active sidebar parent is highlighted at every nesting dep
   );
 });
 
+test('Docs sidebar exposes integrations, Splunk products, and security workflows', async ({ page }, testInfo) => {
+  await page.goto('/docs/apps/introduction');
+  if (testInfo.project.name === 'mobile-chromium') {
+    await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+  }
+
+  const sidebar = page.getByRole('navigation', { name: 'Page navigation' });
+  const understandData = sidebar.locator('.sidebar-group').filter({
+    has: page.getByRole('heading', { name: /^Understand data$/i }),
+  });
+  const folders = understandData.locator(':scope > div > details > summary');
+  await expect(folders).toHaveText(['Console', 'AI agents', 'Integrations', 'Axiom for Splunk']);
+
+  const integrations = understandData.locator(':scope > div > details[open]').filter({
+    has: page.getByText('Integrations', { exact: true }),
+  });
+  await expect(integrations.locator(':scope > summary [data-slot="sidebar-icon"]')).toBeVisible();
+  await expect(integrations.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'href', '/docs/apps/introduction',
+  );
+
+  await folders.filter({ hasText: /^Axiom for Splunk$/ }).click();
+  await expect(sidebar.getByText('Axiom for Splunk app', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('Axiom Portal for Splunk', { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Security and compliance', exact: true })).toHaveAttribute(
+    'href', '/docs/platform-overview/security',
+  );
+
+  await sidebar.locator('summary').filter({ hasText: /^Security$/ }).click();
+  await expect(sidebar.getByRole('link', { name: 'Send OCSF data', exact: true })).toHaveAttribute(
+    'href', '/docs/use-cases/ocsf/send-data',
+  );
+
+  await page.goto('/docs/send-data/methods');
+  await expect(page.getByRole('link', { name: 'OCSF via Cribl Stream', exact: true })).toHaveAttribute(
+    'href', '/docs/use-cases/ocsf/send-data',
+  );
+});
+
 test('search and mobile navigation are keyboard and touch accessible', async ({ page }) => {
   await page.goto('/docs');
 
