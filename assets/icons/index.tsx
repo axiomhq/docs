@@ -20,6 +20,7 @@ import { ConsoleIcon } from "./console";
 import { FaqsIcon } from "./faqs";
 import { FeaturesIcon } from "./features";
 import { FundamentalsIcon } from "./fundamentals";
+import { IntegrationsIcon } from "./integrations";
 import { LegalIcon } from "./legal";
 import { LlmObservabilityIcon } from "./llm-observability";
 import { LlmsIcon } from "./llms";
@@ -134,7 +135,9 @@ export const documentationSidebarGroupIcons: Readonly<
   Fundamentals: sidebarIcon(FundamentalsIcon),
   Console: sidebarIcon(ConsoleIcon),
   "AI agents": sidebarIcon(AiAgentsIcon),
-  Splunk: sidebarIcon(SplunkIcon),
+  Integrations: sidebarIcon(IntegrationsIcon),
+  "Axiom for Splunk": sidebarIcon(SplunkIcon),
+  Security: sidebarIcon(SecurityIcon),
   "LLM observability": sidebarIcon(LlmObservabilityIcon),
   LLMs: sidebarIcon(LlmsIcon),
   Legal: sidebarIcon(LegalIcon),
