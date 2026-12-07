@@ -113,6 +113,7 @@ test('shared icon cards match the www treatment with compact docs spacing', asyn
   }
 
   await page.goto('/docs/apps/introduction');
+  await expect(page.getByRole('heading', { name: 'Integrations', exact: true, level: 1 })).toBeVisible();
   const firstExtensionCard = page.locator('.app-cards > .icon-card').first();
   await expect(firstExtensionCard).toHaveClass(/app-card/);
   await expect(firstExtensionCard).toHaveCSS('gap', '24px');
