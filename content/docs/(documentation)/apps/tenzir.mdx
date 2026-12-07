@@ -1,0 +1,70 @@
+---
+title: 'Connect Axiom with Tenzir'
+description: 'Send security events from a Tenzir pipeline to Axiom and query the stored events from either tool.'
+overview: 'Send security events to Axiom and query them from Tenzir'
+sidebarTitle: Tenzir
+keywords: ['axiom', 'tenzir', 'security events', 'tql', 'ocsf']
+logoId: 'tenzir'
+---
+
+Use Tenzir to collect and normalize security events before sending them to Axiom. The `to_axiom` operator writes events to an Axiom dataset. Query the stored events in Axiom or read them into a Tenzir pipeline with `from_axiom`.
+
+## Set up the connection
+
+Use a [Tenzir deployment](https://tenzir.com/docs/explanations/deployment/) running v7.0.0 or later.
+
+1. Choose or [create an Events dataset](/reference/datasets#create-dataset) in Axiom. Note its name and [edge deployment base domain](/reference/edge-deployments).
+1. [Create an advanced API token](/reference/tokens#create-advanced-api-token) with `ingest:create` and `query:read` on that dataset. For a pipeline that only sends data, a basic token with ingest access to the dataset is sufficient.
+1. In your Tenzir workspace, store the token as a secret named `axiom_token`. See [Tenzir’s secret documentation](https://tenzir.com/docs/explanations/secrets/#managed-secrets).
+
+Replace `DATASET_NAME` with your dataset name and `AXIOM_DOMAIN` with your edge deployment’s base domain. The example controls apply your settings throughout the guide.
+
+## Verify ingest
+
+1. Add the following pipeline to your [Tenzir deployment configuration](https://tenzir.com/docs/explanations/configuration/) and deploy it. The pipeline sends one test event.
+
+   ```text
+   from {integration_check: "tenzir"}
+   to_axiom "DATASET_NAME",
+     token=secret("axiom_token"),
+     endpoint="https://AXIOM_DOMAIN"
+   ```
+
+1. In the [query builder](/query-data/explore), select your dataset and set a time range that includes the test. Filter for `integration_check` equal to `tenzir` and run the query. Check that the test event appears.
+
+If the event is missing, check that the endpoint matches your dataset’s edge deployment and that the token has ingest permission. Check the pipeline output for any events or fields that Axiom rejected. See the [`to_axiom` reference](https://tenzir.com/docs/reference/operators/to_axiom/).
+
+## Query from Tenzir
+
+In Tenzir Explorer, run this pipeline to retrieve the test event from the past hour.
+
+```text
+from_axiom "DATASET_NAME",
+  token=secret("axiom_token"),
+  endpoint="https://AXIOM_DOMAIN",
+  start=now() - 1h,
+  end=now()
+where integration_check == "tenzir"
+head 1
+```
+
+`from_axiom` translates supported filters and aggregations into Axiom Processing Language (APL) and runs them in Axiom. See the [`from_axiom` reference](https://tenzir.com/docs/reference/operators/from_axiom/).
+
+## Send normalized OCSF events
+
+Use this setup when your Tenzir pipeline already emits Open Cybersecurity Schema Framework (OCSF) records. Axiom receives the records your normalization pipeline produces.
+
+1. In Axiom, [create map fields](/apl/data-types/map-fields#create-map-fields-using-ui) for fields you want to keep nested, such as `unmapped` and `observables`. Use an account with permission to update the destination dataset. Set up the map fields before ingest so Axiom preserves the structure of incoming events.
+1. Add `to_axiom` after the normalization step. If the event timestamp is in `time`, add `timestamp_field="time"` to the destination to use it as `_time` in Axiom.
+1. Send a sample and check that `_time` matches the event timestamp. For example, run this query to find Network Activity events for the destination IP `203.0.113.24`. Substitute an IP address from your sample.
+
+   ```kusto
+   ['DATASET_NAME']
+   | where class_uid == 4001 and ['dst_endpoint.ip'] == "203.0.113.24"
+   | project _time, ['src_endpoint.ip'], ['dst_endpoint.ip']
+   ```
+
+## Next steps
+
+- [Monitor your data in Axiom](/monitor-data/monitors).
+- [Explore Tenzir’s Axiom integration](https://tenzir.com/product/integrations/axiom/).
