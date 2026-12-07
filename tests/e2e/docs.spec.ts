@@ -801,7 +801,9 @@ test('Docs sidebar exposes integrations, Splunk products, and security workflows
     'href', '/docs/platform-overview/security',
   );
 
-  await sidebar.locator('summary').filter({ hasText: /^Security$/ }).click();
+  const security = sidebar.locator('summary').filter({ hasText: /^Security$/ });
+  await expect(security.locator('[data-slot="sidebar-icon"]')).toBeVisible();
+  await security.click();
   await expect(sidebar.getByRole('link', { name: 'Send OCSF data', exact: true })).toHaveAttribute(
     'href', '/docs/use-cases/ocsf/send-data',
   );

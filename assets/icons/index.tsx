@@ -137,6 +137,7 @@ export const documentationSidebarGroupIcons: Readonly<
   "AI agents": sidebarIcon(AiAgentsIcon),
   Integrations: sidebarIcon(IntegrationsIcon),
   "Axiom for Splunk": sidebarIcon(SplunkIcon),
+  Security: sidebarIcon(SecurityIcon),
   "LLM observability": sidebarIcon(LlmObservabilityIcon),
   LLMs: sidebarIcon(LlmsIcon),
   Legal: sidebarIcon(LegalIcon),
