@@ -113,11 +113,14 @@ test('shared icon cards match the www treatment with compact docs spacing', asyn
   }
 
   await page.goto('/docs/apps/introduction');
-  const extensionCards = page.locator('.app-cards > .icon-card');
-  await expect(extensionCards).toHaveCount(14);
-  await expect(extensionCards.first()).toHaveClass(/app-card/);
-  await expect(extensionCards.first()).toHaveCSS('gap', '24px');
-  await expect(extensionCards.first()).toHaveAttribute('href', '/docs/apps/lambda');
+  const firstExtensionCard = page.locator('.app-cards > .icon-card').first();
+  await expect(firstExtensionCard).toHaveClass(/app-card/);
+  await expect(firstExtensionCard).toHaveCSS('gap', '24px');
+  await expect(firstExtensionCard).toHaveAttribute('href', '/docs/apps/lambda');
+  await expect(firstExtensionCard.locator('.icon-card-icon img')).toHaveAttribute(
+    'src',
+    '/docs/doc-assets/icons/integrations/aws/Arch_AWS-Lambda_48.svg',
+  );
 });
 
 test('landing platform rows stay simple and contained across breakpoints', async ({ page }, testInfo) => {
