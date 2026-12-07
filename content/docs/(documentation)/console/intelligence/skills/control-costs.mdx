@@ -21,7 +21,7 @@ Set up the following:
 - [Connect Axiom MCP Server](/console/intelligence/mcp-server) in your AI client and sign in to your Axiom organization.
 - Grant query access to an [audit dataset](/reference/audit-log) or a view containing usage events. To check which data is queried, also grant access to query history, typically in `axiom-history`. Query history is optional for dashboard and monitor setup.
 - To create or update dashboards and monitors, grant permission to manage those resources.
-- Install Python 3.10 or later, Bash, and `jq` to run the local scripts.
+- For local usage and query-use analysis, install Python 3.10 or later, Bash, and `jq`.
 
 ## Install Axiom Skills
 
@@ -29,7 +29,7 @@ Follow the [Axiom Skills installation instructions](/console/intelligence/skills
 
 The skill uses MCP to find datasets, query usage, and manage dashboards, monitors, and notifiers. If MCP is disconnected or authentication fails, the agent asks you to connect or sign in before continuing. No SRE configuration or separate API-token file is required.
 
-Local scripts analyze the query results and prepare dashboard and monitor JSON. All access to Axiom goes through MCP.
+Local helpers prepare query plans and analyze exported results. They do not access Axiom or read credentials. The skill uses [Build dashboards](/console/intelligence/skills/build-dashboards) and [Axiom alerting](/console/intelligence/skills/axiom-alerting) to configure resources through MCP.
 
 ## Use Control costs skill
 
@@ -55,23 +55,29 @@ The skill follows these steps based on your request:
 | --- | --- |
 | Discovery and baseline | Collect usage through MCP and rank datasets by ingest volume and query activity |
 | Dashboard | Create or update a cost control dashboard through MCP |
-| Monitors | Create or tune the three cost monitors through MCP |
+| Monitors | Choose cost conditions and configure the requested monitors through the Axiom alerting skill |
 | Optimization | Review query activity and report potential savings, supporting evidence, and gaps in the analysis |
 
 ### Cost monitors
 
-The skill validates the queries for these three monitors before saving them through MCP:
+Choose the conditions that match your requirements:
 
-| Monitor | Purpose |
+| Condition | Measurement |
 | --- | --- |
-| Total ingest guard | Detect ingest above 120% of the supplied daily contract allowance or sustained growth |
-| Per-dataset spike | Identify datasets with significant ingest increases compared with their historical baseline |
-| Query cost spike | Identify datasets with sustained query cost increases compared with their historical baseline |
+| Total ingest guard | Ingest exceeds the matching contract allowance or an agreed growth limit |
+| Dataset ingest change | A dataset's ingest departs from its established baseline |
+| Dataset query-work change | A dataset's billable query work departs from its established baseline |
 
-Provide your daily ingest allowance for the total ingest guard and choose where to send alerts. When updating a monitor, the skill keeps its existing notification routing. A saved or running monitor doesn't confirm that a notification was delivered.
+For contract comparisons, provide a positive allowance with its unit and period. Choose the alert condition and notification destination. The skill matches the measurement to that scope instead of applying a fixed percentage threshold.
+
+The agent tests the queries against normal and representative breach periods before saving. It reuses suitable monitors and starts requested changes from their current definitions. A matching name does not authorize replacing or deleting a monitor.
+
+For observed monitor behavior and notification delivery, follow the [Axiom alerting workflow](/console/intelligence/skills/axiom-alerting).
 
 ### Review potential waste
 
 Review the findings before changing what you ingest or retain. Finding no queries during the analysis period doesn't prove that the data is unused. Check for missing history, queries the analysis didn't fully interpret, sampling limits, and dependencies outside that period.
+
+The report states the assessment periods, covered datasets, omissions, and evidence for each proposed action. If projected ingest is within the contract allowance, no ingest reduction is needed to meet that allowance.
 
 An analysis request produces findings and proposed actions. It doesn't change ingestion, remove fields, or delete datasets.
