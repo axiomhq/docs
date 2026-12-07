@@ -60,7 +60,6 @@
 - [Query reference overview](https://axiom.co/docs/apl/overview.md): This section explains how to write text-based queries in Axiom.
 - [Declare query_parameters](https://axiom.co/docs/apl/query-statement/declare-query-parameters.md): This page explains how to declare query parameters in APL.
 - [Let statement](https://axiom.co/docs/apl/query-statement/let-statement.md): This page explains how to bind variables, tabular expressions, and user-defined functions with the let statement in APL.
-- [Set statement](https://axiom.co/docs/apl/query-statement/set-statement.md): The set statement is used to set a query option in your APL query.
 - [Special field attributes](https://axiom.co/docs/apl/reference/special-field-attributes.md): This page explains how to implement special fields within APL queries to enhance the functionality and interactivity of datasets. Use these fields in APL queries to add unique behaviors to the Axiom user interface.
 - [Array functions](https://axiom.co/docs/apl/scalar-functions/array-functions.md): This section explains how to use array functions in APL.
 - [array_concat](https://axiom.co/docs/apl/scalar-functions/array-functions/array-concat.md): This page explains how to use the array_concat function in APL.
@@ -126,9 +125,13 @@
 - [startofmonth](https://axiom.co/docs/apl/scalar-functions/datetime-functions/startofmonth.md): This page explains how to use the startofmonth function in APL.
 - [startofweek](https://axiom.co/docs/apl/scalar-functions/datetime-functions/startofweek.md): This page explains how to use the startofweek function in APL.
 - [startofyear](https://axiom.co/docs/apl/scalar-functions/datetime-functions/startofyear.md): This page explains how to use the startofyear function in APL.
+- [unixtime_microseconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-microseconds-fromdatetime.md): This page explains how to use the unixtime_microseconds_fromdatetime function in APL.
 - [unixtime_microseconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-microseconds-todatetime.md): This page explains how to use the unixtime_microseconds_todatetime function in APL.
+- [unixtime_milliseconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-milliseconds-fromdatetime.md): This page explains how to use the unixtime_milliseconds_fromdatetime function in APL.
 - [unixtime_milliseconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-milliseconds-todatetime.md): This page explains how to use the unixtime_milliseconds_todatetime function in APL.
+- [unixtime_nanoseconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-nanoseconds-fromdatetime.md): This page explains how to use the unixtime_nanoseconds_fromdatetime function in APL.
 - [unixtime_nanoseconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-nanoseconds-todatetime.md): This page explains how to use the unixtime_nanoseconds_todatetime function in APL.
+- [unixtime_seconds_fromdatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-seconds-fromdatetime.md): This page explains how to use the unixtime_seconds_fromdatetime function in APL.
 - [unixtime_seconds_todatetime](https://axiom.co/docs/apl/scalar-functions/datetime-functions/unixtime-seconds-todatetime.md): This page explains how to use the unixtime_seconds_todatetime function in APL.
 - [week_of_year](https://axiom.co/docs/apl/scalar-functions/datetime-functions/week-of-year.md): This page explains how to use the week_of_year function in APL.
 - [GenAI functions](https://axiom.co/docs/apl/scalar-functions/genai-functions.md): This page provides an overview of GenAI functions in APL for analyzing and processing GenAI conversation data.
