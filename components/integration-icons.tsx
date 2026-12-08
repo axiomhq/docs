@@ -20,6 +20,7 @@ export const INTEGRATION_ICONS: Record<string, BrandIcon> = {
   terraform: { color: '#844FBA', path: 'M1.44 0v7.575l6.561 3.79V3.787zm21.12 4.227l-6.561 3.791v7.574l6.56-3.787zM8.72 4.23v7.575l6.561 3.787V8.018zm0 8.405v7.575L15.28 24v-7.578z' },
   // Tailscale uses currentColor for contrast in both themes.
   convex: { asset: { src: "/docs/doc-assets/icons/integrations/convex/symbol-color.svg", scale: 1.5 } },
+  encore: { asset: { src: "/docs/doc-assets/icons/integrations/encore/favicon.svg" } },
   netlify: { asset: { src: "/docs/doc-assets/icons/integrations/netlify/logo-netlify-monogram-lightmode.D0WCmTOo.svg", darkSrc: "/docs/doc-assets/icons/integrations/netlify/logo-netlify-monogram-darkmode.dtzwzWhx.svg" } },
   supabase: { color: '#3FCF8E', path: 'M11.9 1.036c-.015-.986-1.26-1.41-1.874-.637L.764 12.05C-.33 13.427.65 15.455 2.409 15.455h9.579l.113 7.51c.014.985 1.259 1.408 1.873.636l9.262-11.653c1.093-1.375.113-3.403-1.645-3.403h-9.642z' },
   tailscale: { color: undefined, path: 'M24 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm-9 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm0-9a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm6-6a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0-.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 24a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0-.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm18 .5a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0-.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm9-9a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm-3 2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 3a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 5.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' },
