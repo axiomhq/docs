@@ -19,6 +19,7 @@ const apiFrontmatter = /^v\d+\s+(get|post|put|patch|delete)\s+/i;
 const apiGroupNames: Record<string, string> = {
   'Annotation endpoints': 'Annotations',
   'API token endpoints': 'API tokens',
+  'Correlation endpoints': 'Correlations',
   'Dashboard endpoints': 'Dashboards',
   'Dataset endpoints': 'Datasets',
   'Edge endpoints': 'Edge',

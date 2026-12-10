@@ -4,6 +4,8 @@ description: Learn how to connect logs, traces, and metrics datasets so Axiom mo
 keywords: ["correlations", "logs", "traces", "metrics", "opentelemetry", "otel"]
 ---
 
+import ReplaceToken from "@/content/snippets/replace-token.mdx"
+
 Correlations connect datasets that describe the same system from different telemetry signals. A correlation group records which logs, traces, and metrics datasets belong together.
 
 Use correlations to move between related signals without manually copying IDs or rebuilding context in another query.
@@ -93,6 +95,116 @@ Use this flow when a span shows latency or errors and the investigation needs re
 <Note>
 Trace-to-metrics correlation requires the correlated metrics dataset to use an edge deployment.
 </Note>
+
+## Manage correlation groups with the API
+
+Listing and retrieving correlation groups require permission to read datasets. Creating requires permission to create datasets, updating requires permission to update datasets, and deleting requires permission to delete datasets.
+
+AI agents connected to Axiom MCP Server can do the same with [`listCorrelations`](/console/intelligence/mcp-server/tools#correlations) and [`manageCorrelations`](/console/intelligence/mcp-server/tools#correlations). A replace removes any dataset kind left out of the call, and a new slug renames the group. Write actions need the same dataset permissions as the API.
+
+### List correlation groups
+
+```bash
+curl -X 'GET' 'https://api.axiom.co/v2/correlations' \
+  -H 'Authorization: Bearer API_TOKEN'
+```
+
+<Info>
+<ReplaceToken />
+</Info>
+
+**Example response**
+
+```json
+[
+  {
+    "name": "Checkout",
+    "slug": "checkout",
+    "createdAt": "2024-03-18T10:00:00Z",
+    "updatedAt": "2024-03-18T10:00:00Z",
+    "logsDataset": "checkout-logs",
+    "tracesDataset": "checkout-traces",
+    "metricsDataset": "checkout-metrics"
+  }
+]
+```
+
+### Retrieve a correlation group
+
+```bash
+curl -X 'GET' 'https://api.axiom.co/v2/correlations/SLUG' \
+  -H 'Authorization: Bearer API_TOKEN'
+```
+
+<Info>
+Replace `SLUG` with the slug of the correlation group.
+<ReplaceToken />
+</Info>
+
+### Create a correlation group
+
+```bash
+curl -X 'POST' 'https://api.axiom.co/v2/correlations' \
+  -H 'Authorization: Bearer API_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "Checkout",
+    "slug": "checkout",
+    "logsDataset": "checkout-logs",
+    "tracesDataset": "checkout-traces",
+    "metricsDataset": "checkout-metrics"
+  }'
+```
+
+<Info>
+<ReplaceToken />
+Use a slug that no other correlation group uses. Assign each dataset to only one correlation group. Include at least one of `logsDataset`, `tracesDataset`, and `metricsDataset`. Axiom returns `409` when the slug or a dataset already belongs to another correlation group.
+</Info>
+
+### Update a correlation group
+
+```bash
+curl -X 'PUT' 'https://api.axiom.co/v2/correlations/SLUG' \
+  -H 'Authorization: Bearer API_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "Checkout service",
+    "slug": "checkout",
+    "logsDataset": "checkout-logs",
+    "metricsDataset": "checkout-metrics"
+  }'
+```
+
+<Info>
+Replace `SLUG` with the current slug of the correlation group.
+<ReplaceToken />
+The slug in the path is the current slug. To rename the group, send a different slug in the body. Dataset fields are replaced: a dataset kind omitted from the body is removed. The example removes the traces dataset.
+</Info>
+
+### Delete a correlation group
+
+```bash
+curl -X 'DELETE' 'https://api.axiom.co/v2/correlations/SLUG' \
+  -H 'Authorization: Bearer API_TOKEN'
+```
+
+<Info>
+Replace `SLUG` with the slug of the correlation group.
+<ReplaceToken />
+After the group is deleted, reuse its slug and datasets in a new correlation group.
+</Info>
+
+### Correlation group fields
+
+- `name` is the display name. Use 1–255 characters.
+- `slug` identifies the correlation group. Use 1–255 characters: lowercase letters, numbers, hyphens, and underscores.
+- `createdAt` is the time the correlation group was created, in RFC 3339 format.
+- `updatedAt` is the time the correlation group was last changed, in RFC 3339 format.
+- Optional: `logsDataset` is the name of the logs dataset. Use 1–80 characters.
+- Optional: `tracesDataset` is the name of the traces dataset. Use 1–80 characters.
+- Optional: `metricsDataset` is the name of the metrics dataset. Use 1–80 characters.
+
+For more information, see [List correlation groups](/restapi/endpoints/getCorrelations), [Retrieve correlation group](/restapi/endpoints/getCorrelation), [Create correlation group](/restapi/endpoints/createCorrelation), [Update correlation group](/restapi/endpoints/updateCorrelation), and [Delete correlation group](/restapi/endpoints/deleteCorrelation).
 
 ## What's next
 
