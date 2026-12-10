@@ -13,8 +13,9 @@ Message templates apply to the following notifiers:
 - [Microsoft Teams](/monitor-data/microsoft-teams-notifier)
 - [Discord](/monitor-data/discord-notifier), including Discord webhooks
 - [Email](/monitor-data/email-notifier)
+- [Custom webhooks](/monitor-data/custom-webhook-notifier), including the coding agent notifiers
 
-Other notifiers ignore message templates and send their usual message. To change the payload of a [custom webhook notifier](/monitor-data/custom-webhook-notifier), edit the template of the notifier itself.
+Other notifiers ignore message templates and send their usual message.
 
 ## Add a message template
 
@@ -62,6 +63,15 @@ Each notifier shows the rendered template in its own way:
 For Slack, Axiom converts bold, italic, strikethrough, links, headings, and lists to Slack mrkdwn. For example, `**bold**` becomes `*bold*`, `- item` becomes `• item`, and `[text](url)` becomes a Slack link. Inline code and code blocks stay as written.
 
 For email, Axiom shows the body’s Markdown as HTML: headings, bold, italic, strikethrough, inline code, code blocks, lists, blockquotes, horizontal rules, and links. Line breaks stay as written, and numbered lists keep their start number. Images show only their alt text. HTML tags and text such as `<no value>` show as text, and the lines after them keep their formatting. Axiom keeps a link only if its URL uses `http` or `https` and has a host. Other links, such as `mailto:` links, show as plain text. A body template replaces the monitor’s description in the email.
+
+For a custom webhook, the notifier’s own template still sets the shape of the payload. The monitor’s message template sets what `.Title` and `.Body` print in that payload, and the notifier’s template escapes them for JSON. When the notifier’s template reads `.Groups` and the monitor notifies by group, each group also has its own `.Title` and `.Body`. Axiom renders them with `.Groups` holding only that group. If a metadata value is a template, each group also has its own `.Metadata`. Otherwise, read `.Metadata` outside `range`, for example with `$.Metadata`. Axiom cuts a custom webhook’s title to 1,024 characters and its body to 8,192. If the payload data grows past 128 KB, later groups have no `.Title`, `.Body`, or `.Metadata`. Use this payload template as an example:
+
+```json
+{
+  "title": "{{ .Title }}",
+  "alerts": [{{ range $i, $g := .Groups }}{{ if $i }},{{ end }}{"title": "{{ $g.Title }}", "body": "{{ $g.Body }}"}{{ end }}]
+}
+```
 
 ## Variables
 
@@ -125,6 +135,20 @@ Threshold monitors with named levels have the following variables. On monitors w
 | `.PreviousLevel.Value` | number | The threshold of the level the alert moves from. |
 | `.PreviousLevel.Recovery` | number | The recovery value of the level the alert moves from. |
 | `.Transition` | string | How the alert moves between levels: `open`, `escalate`, `deescalate`, or `resolve`. Empty when you turn on **Repeat alerts** and the level doesn’t change. |
+
+### Metadata
+
+`.Metadata` holds the monitor’s metadata. Read a value with `index`, for example `{{ index .Metadata "team" }}`.
+
+A metadata value can be a template too. Axiom renders it with the variables on this page, except `.Metadata`, for each notification. Every notifier that sends metadata, such as incident.io, PagerDuty, Opsgenie, Jira Service Management, and custom webhooks, receives the rendered value, and `.Metadata` in a message template prints it.
+
+When the monitor notifies by group, incident.io, PagerDuty, Opsgenie, and Jira Service Management get one alert for each group, and Axiom renders the value for each alert with `.Groups` holding only that group. A custom webhook gets the value rendered for each group in `.Groups[].Metadata`. A rendered value longer than 1 KB counts as a failure. Elsewhere, the value renders once for the whole notification. For example, this value links each group’s alert to its own dashboard:
+
+```text
+https://grafana.example.com/d/abc?var-vendor={{ index (index .Groups 0).Values "vendor" }}
+```
+
+When you save a monitor, Axiom renders its metadata templates against the sample notifications of the monitor type and rejects a template that fails. If a value fails when Axiom sends a notification, Axiom sends the value as written.
 
 ## Functions
 
