@@ -29,6 +29,7 @@ export const INTEGRATION_ICONS: Record<string, BrandIcon> = {
   "aws-privatelink": { asset: { src: "/docs/doc-assets/icons/integrations/aws/Arch_AWS-PrivateLink_48.svg" } },
   "cloudflare-workers": { asset: { src: "/docs/doc-assets/icons/integrations/cloudflare/workers/logo.svg" } },
   hex: { asset: { src: "/docs/doc-assets/icons/integrations/hex/favicon.svg" } },
+  tenzir: { asset: { src: "/docs/doc-assets/icons/integrations/tenzir/tenzir-logomark-black.svg", darkSrc: "/docs/doc-assets/icons/integrations/tenzir/tenzir-logomark-white.svg" } },
   // Notifier brands used by content cards. Slack renders its multicolor hash
   // (the aubergine wordmark hex dies on the dark canvas); Opsgenie's navy is
   // swapped for Atlassian's bright blue for the same reason. The Teams mark
