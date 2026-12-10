@@ -9,55 +9,47 @@ logoId: 'tenzir'
 
 [Tenzir](https://tenzir.com/) is a platform for building pipelines that collect, transform, and route security data.
 
-The `to_axiom` operator sends events from a Tenzir pipeline to an Axiom dataset. Query those events in Axiom or read them back into Tenzir with `from_axiom`.
+Send the events from an existing Tenzir pipeline to an Axiom dataset with `to_axiom`. Once the events arrive, search them in Axiom or read them back into another Tenzir pipeline.
 
-## Set up the connection
+## Before you start
 
-Use a [Tenzir deployment](https://tenzir.com/docs/explanations/deployment/) running v7.0.0 or later.
+Use a pipeline on a [Tenzir deployment](https://tenzir.com/docs/explanations/deployment/) running v7.0.0 or later.
 
 1. Choose or [create an Events dataset](/reference/datasets#create-dataset) in Axiom. Note its name and [edge deployment base domain](/reference/edge-deployments).
 1. Create an API token for the dataset.
    - To send events, [create a basic API token](/reference/tokens#create-basic-api-token) with ingest access.
    - To send events and read them back into Tenzir, [create an advanced API token](/reference/tokens#create-advanced-api-token) with `ingest:create` and `query:read`.
-1. In your Tenzir workspace, store the token as a secret named `axiom_token`. See [Tenzir’s secret documentation](https://tenzir.com/docs/explanations/secrets/#managed-secrets).
-
-Replace `DATASET_NAME` with your dataset name and `AXIOM_DOMAIN` with your edge deployment’s base domain. The example controls apply your settings throughout the guide.
+1. In your Tenzir workspace, store the token as a [managed secret](https://tenzir.com/docs/explanations/secrets/#managed-secrets) named `axiom_token`.
 
 ## Send events to Axiom
 
-You can send the events your pipeline already produces. To keep the original timestamps and selected nested fields from Open Cybersecurity Schema Framework (OCSF) events, [configure timestamp and map fields](#preserve-ocsf-timestamps-and-nested-fields) before sending them.
-
-1. Add the following pipeline to your [Tenzir deployment configuration](https://tenzir.com/docs/explanations/configuration/) and deploy it. The pipeline sends one test event.
+1. Axiom stores nested objects as dotted fields, such as `src_endpoint.ip`. To keep selected fields nested, [create map fields](/apl/data-types/map-fields#create-map-fields-using-ui) in your dataset before ingest. For example, create a map field for `unmapped` in Open Cybersecurity Schema Framework (OCSF) events.
+1. Add `to_axiom` as the destination in your [Tenzir deployment configuration](https://tenzir.com/docs/explanations/configuration/). If your pipeline already has a destination, put the `to_axiom` call in a [`fork`](https://tenzir.com/docs/reference/operators/fork/) branch before that destination. Replace `DATASET_NAME` with your dataset name and `AXIOM_DOMAIN` with its edge deployment base domain.
 
    ```text
-   from {integration_check: "tenzir"}
    to_axiom "DATASET_NAME",
      token=secret("axiom_token"),
      endpoint="https://AXIOM_DOMAIN"
    ```
 
-1. In Axiom, check your dataset for an event with `integration_check` set to `tenzir`. Use a time range that includes the test.
-1. After the test succeeds, add the same `to_axiom` call to the end of your own pipeline and deploy it.
+   Axiom uses `_time` as the event timestamp when present and uses ingest time as a fallback. To store a timestamp from another field as `_time`, set `timestamp_field` on `to_axiom`. For example, add `timestamp_field="time"` for the OCSF `time` field.
+1. Deploy the updated pipeline to start sending its events to Axiom.
 
-If the event is missing, check that the endpoint matches your dataset’s edge deployment and that the token has ingest permission. Check the pipeline output for any events or fields that Axiom rejected. See the [`to_axiom` reference](https://tenzir.com/docs/reference/operators/to_axiom/).
+## Check the events in Axiom
 
-### Preserve OCSF timestamps and nested fields
+Open the destination dataset and find an event you recognize from your pipeline. Use the [event stream](/query-data/stream#event-stream) or query the dataset over a time range that includes the event. Check `_time` against the expected timestamp, and inspect any map fields you configured.
 
-Use the same `to_axiom` operator to send OCSF events.
+If events are missing, check that the pipeline is receiving data, the endpoint matches the dataset’s edge deployment, and the token has ingest access. Check the pipeline output for rejected events or dropped fields. See the [`to_axiom` reference](https://tenzir.com/docs/reference/operators/to_axiom/).
 
-1. Before sending the events, [create map fields](/apl/data-types/map-fields#create-map-fields-using-ui) in Axiom for fields you want to keep nested, such as `unmapped` and `observables`. Use an account with permission to update the dataset.
-1. If the event timestamp is in `time`, set `timestamp_field="time"` on `to_axiom` so Axiom uses it as `_time`.
-1. Send a sample and check that `_time` matches the event timestamp. For example, run this query to find Network Activity events for the destination IP `203.0.113.24`. Substitute an IP address from your sample.
+To test the connection separately, deploy a temporary pipeline with `from {integration_check: "tenzir"}` followed by the same `to_axiom` call. Look for `integration_check` set to `tenzir` in the destination dataset, then remove the test pipeline.
 
-   ```kusto
-   ['DATASET_NAME']
-   | where class_uid == 4001 and ['dst_endpoint.ip'] == "203.0.113.24"
-   | project _time, ['src_endpoint.ip'], ['dst_endpoint.ip']
-   ```
+## Read events back into Tenzir
 
-## Query from Tenzir
+Use `from_axiom` to bring stored events into another Tenzir pipeline. For example, read network events from Axiom to compare them with new threat intelligence.
 
-To read stored events back into Tenzir, use an advanced API token with `query:read` in your `axiom_token` secret. In Tenzir Explorer, run this pipeline to retrieve the test event from the past hour.
+The two pipelines share the `axiom_token` secret. If you started with a basic token, [create an advanced API token](/reference/tokens#create-advanced-api-token) with `ingest:create` and `query:read` on the dataset and update the secret.
+
+Run this pipeline in Tenzir Explorer with the same dataset and edge domain. It reads up to 10 events from the past hour. Adjust the time range to include the events you checked in Axiom.
 
 ```text
 from_axiom "DATASET_NAME",
@@ -65,11 +57,10 @@ from_axiom "DATASET_NAME",
   endpoint="https://AXIOM_DOMAIN",
   start=now() - 1h,
   end=now()
-where integration_check == "tenzir"
-head 1
+head 10
 ```
 
-`from_axiom` translates supported filters and aggregations into Axiom Processing Language (APL) and runs them in Axiom. See the [`from_axiom` reference](https://tenzir.com/docs/reference/operators/from_axiom/).
+Add a `where` clause before `head` to narrow the results. For flattened fields, use the full field name, such as `this["src_endpoint.ip"]`. Tenzir translates supported filters and aggregations into Axiom Processing Language (APL) and runs them in Axiom. See the [`from_axiom` reference](https://tenzir.com/docs/reference/operators/from_axiom/).
 
 ## Next steps
 
