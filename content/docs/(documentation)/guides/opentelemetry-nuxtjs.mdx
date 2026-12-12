@@ -12,7 +12,7 @@ import ReplaceDomain from "@/content/snippets/replace-domain.mdx"
 OpenTelemetry provides a [unified approach to collecting telemetry data](https://opentelemetry.io/docs/languages/js/instrumentation/) from your Nuxt.js and TypeScript apps. This page demonstrates how to configure OpenTelemetry in a Nuxt.js app to send telemetry data to Axiom using OpenTelemetry SDK.
 
 <Prerequisites />
-- [Install Node.js](https://nodejs.org/en/download/package-manager) version 18 or newer.
+- [Install Node.js](https://nodejs.org/en/download/package-manager) version 22.15 or newer.
 - Use your own app written in Nuxt.js, or follow this guide to create a new one.
 
 ## Create new Nuxt.js app
@@ -29,7 +29,7 @@ cd my-nuxt-app
 Install the required OpenTelemetry packages:
 
 ```bash
-npm install @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node @opentelemetry/exporter-trace-otlp-proto @opentelemetry/sdk-trace-base @opentelemetry/resources @opentelemetry/semantic-conventions
+npm install @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node @opentelemetry/exporter-trace-otlp-proto @opentelemetry/sdk-trace @opentelemetry/resources @opentelemetry/semantic-conventions
 ```
 
 ## Configure environment variables
@@ -96,7 +96,7 @@ This example uses the `ATTR_SERVICE_NAME` constant instead of the deprecated `Se
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
-import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 
@@ -133,7 +133,7 @@ export default defineNitroPlugin((nitroApp) => {
   });
 
   const sdk = new NodeSDK({
-    spanProcessor: new BatchSpanProcessor(traceExporter),
+    spanProcessors: [new BatchSpanProcessor({ exporter: traceExporter })],
     resource: resource,
     instrumentations: [getNodeAutoInstrumentations()],
   });
@@ -434,7 +434,7 @@ Offers automatic instrumentation for Node.js apps. Automatically collects teleme
 
 Provides an exporter that sends trace data using the OpenTelemetry Protocol (OTLP). Allows Nuxt apps to send collected traces to Axiom or any OTLP-compatible backend.
 
-#### `@opentelemetry/sdk-trace-base`
+#### `@opentelemetry/sdk-trace`
 
 Contains the `BatchSpanProcessor` and other foundational elements for tracing. The `BatchSpanProcessor` batches spans before sending them to the exporter, improving performance and reducing network overhead.
 
@@ -457,10 +457,10 @@ The OpenTelemetry API package that provides the `trace` and `context` APIs for m
 For more control over span processing, use the `SimpleSpanProcessor` instead of the `BatchSpanProcessor`:
 
 ```typescript
-import { SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
 
 const sdk = new NodeSDK({
-  spanProcessor: new SimpleSpanProcessor(traceExporter), // Exports immediately
+  spanProcessors: [new SimpleSpanProcessor({ exporter: traceExporter })], // Exports immediately
   resource: resource,
   instrumentations: [getNodeAutoInstrumentations()],
 });
@@ -471,10 +471,10 @@ const sdk = new NodeSDK({
 To reduce the volume of traces, use the `TraceIdRatioBasedSampler` to sample a percentage of traces:
 
 ```typescript
-import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
+import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace';
 
 const sdk = new NodeSDK({
-  spanProcessor: new BatchSpanProcessor(traceExporter),
+  spanProcessors: [new BatchSpanProcessor({ exporter: traceExporter })],
   sampler: new TraceIdRatioBasedSampler(0.5), // Sample 50% of traces
   resource: resource,
   instrumentations: [getNodeAutoInstrumentations()],
