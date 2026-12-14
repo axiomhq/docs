@@ -1,0 +1,120 @@
+---
+title: 'Query version'
+description: 'Select which version of APL semantics a query runs with, and see what changes in query version 2026-09-25.'
+keywords: ['axiom documentation', 'documentation', 'axiom', 'query version', 'query_version', 'typed aggregations', '2026-09-25', 'legacy']
+---
+
+{/* TODO before merge: don't merge before axiom#20639 and APL#184 are deployed. */}
+
+Every Axiom organization has a query version. The query version decides how APL evaluates a query, for example which type an aggregation returns. A query can select the newest query version with a `set query_version` statement while your organization stays on the legacy version.
+
+Organizations created before October 2026 may still use the legacy APL query version. Owners and admins can update their organization to `2026-09-25` in **Settings > General**. On January 18, 2027, Axiom automatically moves all remaining organizations on the legacy version to `2026-09-25`. If **Settings > General** doesn't show a **Query version** section with an update button, your organization already uses `2026-09-25`.
+
+## Syntax
+
+```kusto
+set query_version='2026-09-25';
+['sample-http-logs']
+| summarize max(_time)
+```
+
+- `query_version` accepts only the newest query version, `2026-09-25`.
+- A query can set `query_version` only once.
+- `query_version` works in queries you run, and in monitors and dashboards. It's rejected inside views and modules.
+
+## Available versions
+
+| Version | Status | What changes |
+| --- | --- | --- |
+| Legacy | Organizations created before October 2026 may still use this version. Owners and admins can update early in **Settings > General**. On January 18, 2027, Axiom automatically moves all remaining organizations from this version to `2026-09-25`. | The baseline. Aggregations such as `sum`, `min`, `max` and `percentile` return floating-point numbers. |
+| `2026-09-25` | The newest version. Your organization uses it if **Settings > General** doesn't show a **Query version** section with an update button. | Aggregations keep the type of their input, and type checks are stricter. See [Changes in 2026-09-25](#changes-in-2026-09-25). |
+
+## Changes in 2026-09-25
+
+Three things change:
+
+1. **Aggregations keep the type of their input.** `sum`, `avg`, `min`, `max` and `percentile` return an integer, a duration or a timestamp where they used to return a floating-point number. Results look different in the response, and calculations on them can give a different value: dividing two whole numbers drops the fraction, and a duration divided by a number stays a duration.
+2. **Columns that hold more than one type are handled explicitly.** Aggregating a column of numbers and strings adds a warning that the strings are ignored. `min`, `max` and `percentile` over a column of strings and timestamps are rejected.
+3. **Type checks are stricter.** Combinations with no defined result are rejected: a timestamp or a duration with a plain number, an integer with a float in `coalesce`, `max_of` and `min_of`, `dayofweek()` with a duration, and a `_time` column that isn't a timestamp.
+
+The last column of the table in [Queries that return a different value](#queries-that-return-a-different-value) shows how to write a query on `2026-09-25` so that it returns what it returned before.
+
+### Result types of aggregations
+
+| Aggregation | Input column | Legacy | 2026-09-25 |
+| --- | --- | --- | --- |
+| `sum`, `sumif`, `sumw` | integer | float | integer |
+| | timespan | float (nanoseconds) | timespan |
+| `avg`, `avgif`, `avgw` | timespan | float (nanoseconds) | timespan |
+| | datetime | float (nanoseconds since 1970) | datetime |
+| `min`, `max`, `minif`, `maxif` | integer | float | integer |
+| | timespan, datetime | float | timespan, datetime |
+| | string, boolean | error | string, boolean |
+| `percentile`, `percentileif`, `percentilew` | integer, timespan, datetime | float | integer, timespan, datetime |
+| `percentiles_array` and its `if` and `w` forms | integer, timespan, datetime | array of floats | array of integers, timespans, datetimes |
+| `histogram` | integer, timespan, datetime | bucket bounds are floats | bucket bounds have the input type |
+| `make-series` with the aggregations above | | series of floats | series of typed values |
+
+These don't change: `count`, `countif`, `dcount`, `dcountif`, `stdev`, `variance`, `rate`, `topk`, `make_list`, `make_set`, `arg_min` and `arg_max` with two or more arguments, `avg` of numbers (still a float), and every aggregation over a float column.
+
+How the values look in a query response:
+
+| Result | Legacy | 2026-09-25 |
+| --- | --- | --- |
+| `max(_time)` | `1.708734e+18`, type `float` | `"2024-02-24T00:20:00Z"`, type `datetime` |
+| `avg(duration)` | `2.5e+09`, type `float` | `"2.5s"`, type `timespan` |
+| `sum(requests)` | `7`, type `float` | `7`, type `integer` |
+
+A typed result has the same form as the field it was computed from. Sums of large integers are exact. On the legacy version, they were rounded above 2^53.
+
+For `histogram` over an integer column, the bucket bounds are whole numbers, so bucket edges can move. For example, `from: 1, to: 2.5` becomes `from: 1, to: 3`.
+
+### Queries that return a different value
+
+These queries run on both versions but return a different value.
+
+| Query | Legacy | 2026-09-25 | To keep the old behavior |
+| --- | --- | --- | --- |
+| **Integer division**<br />`sum(x) / count()`<br />`sum(bytes) / 1024` | `2.33` | `2` (fraction dropped) | `todouble(sum(x)) / count()`<br />`sum(bytes) / 1024.0` |
+| **Duration unit conversion**<br />`avg(duration) / 1000000` | `2500` (milliseconds as a number) | `2.5µs` (still a duration) | `avg(duration) / 1ms` |
+| **Timestamp difference**<br />`max(_time) - min(_time)` | `1.2e+12` (nanoseconds) | `20m0s` (a duration) | `(max(_time) - min(_time)) / 1ns` |
+| **String conversion**<br />`tostring(avg(duration))`<br />`tostring(max(_time))` (also `strcat`) | `"2.5e+09"`<br />`"1.708734e+18"` | `"2.5s"`<br />`"2024-02-24T00:20:00Z"` | `tostring(avg(duration) / 1ns)`<br />`tostring(unixtime_nanoseconds_fromdatetime(max(_time)))` (writes `"1708734000000000000"` in full) |
+| **Timestamp to float**<br />`todouble(max(_time))` (also `toreal`) | nanoseconds since 1970 | seconds since 1970 | `unixtime_nanoseconds_fromdatetime(max(_time))` |
+| **Integer seconds to datetime**<br />`todatetime(max(created_at))` | read as seconds | read as nanoseconds (a date in 1970) | `unixtime_seconds_todatetime(max(created_at))` |
+| **Timestamp with numeric fallback**<br />`coalesce(max(_time), 0)`<br />`iff(cond, max(_time), 0)` | a number | a datetime, or a column of mixed types | `coalesce(unixtime_nanoseconds_fromdatetime(max(_time)), 0)` |
+| **Packed aggregates**<br />`pack()` and `pack_array()` holding typed aggregates | numbers | typed values (strings in JSON for timestamps) | Pack the number instead:<br />`unixtime_nanoseconds_fromdatetime(max(_time))`<br />`avg(duration) / 1ns` |
+| **Map or JSON field with integer fallback**<br />`coalesce(data.price, 0)` (also `max_of`, `min_of`) | `1.5` (`max_of` and `min_of` failed when the value wasn't a whole number) | `1` (converted to integer, dropping the fraction) | `coalesce(data.price, 0.0)` |
+
+### Queries that are rejected
+
+The last column shows what to write instead.
+
+| Rejected query | Reason | Use instead |
+| --- | --- | --- |
+| `round(avg(duration) / 1000000, 2)` | Numeric function (`round`, `ceiling`, `sqrt`, `log10`, `pow`, `isnan`) on a duration or timestamp aggregate | `round(avg(duration) / 1ms, 2)` |
+| `isnan(sum(x))` | `isnan()` on an integer aggregate | Remove the check. An integer can't be NaN. |
+| `max(_time) / 1000000`<br />`max(_time) - 1000000000` | Arithmetic between a timestamp aggregate and a number | `unixtime_milliseconds_fromdatetime(max(_time))` (whole milliseconds)<br />`max(_time) - 1s` |
+| `avg(duration) + 1000000000` | Adding, subtracting, or taking a remainder with a number and a duration aggregate | `avg(duration) + 1s` |
+| `unixtime_milliseconds_todatetime(max(_time) / 1000000)` | `unixtime_*_todatetime` (`seconds`, `milliseconds`, or `microseconds`) on a timestamp aggregate | `max(_time)`. It's already a timestamp. |
+| `bin(avg(x), 1h)`<br />`bin(max(duration), 10)` | `bin()` mixing a number with a duration bucket, or a duration or timestamp with a number bucket | Use a bucket of the same kind as the value. |
+| `arg_max(_time)` | `arg_min` or `arg_max` with one argument | `max(_time)` |
+| `coalesce(sum(x), 0.0)` | `coalesce`, `max_of`, or `min_of` mixing an integer with a float | `coalesce(todouble(sum(x)), 0.0)` |
+| `dayofweek(_time) == 1d` | `dayofweek()` compared with a duration using `==`, `in`, or `between` | `dayofweek(_time) == 1`. The legacy form compared the day number with a duration in nanoseconds. |
+| `summarize count() by _time = bin(x, 10)`<br />`summarize _time = max(x) by host` | `_time` assigned a value that isn't a timestamp in `summarize` | Use another column name, or wrap the value in `todatetime()`. |
+| `max(_time) > 1s` | Comparing a timestamp with a duration | Compare values of the same kind. |
+| `max(mixed_column)` | `min`, `max`, or `percentile` over a column that holds both strings and timestamps | `max(todatetime(mixed_column))` |
+
+### What becomes possible
+
+These failed or were awkward on the legacy version:
+
+- `min` and `max` work on string and boolean columns.
+- Date functions accept a timestamp aggregate directly: `format_datetime(max(_time), 'yyyy-MM-dd')`, `datetime_diff('second', max(_time), min(_time))`, `bin(min(_time), 1d)`, `max(_time) - 1h`.
+- `now() - max(_time)` is a duration.
+- `avg(duration) > 2s` compares against a duration literal.
+
+## Saved queries, monitors and dashboards
+
+Before your organization moves to `2026-09-25`, Axiom updates the queries in your saved queries, monitors and dashboards so that they return the same results as before.
+
+Axiom can't update queries that your own code sends to the [Axiom API](/restapi/query). To get these queries ready before your organization moves, add `set query_version='2026-09-25';` to the top of each query, and update the query so that it returns the results your code expects. The query then runs on `2026-09-25` both before and after your organization moves.
