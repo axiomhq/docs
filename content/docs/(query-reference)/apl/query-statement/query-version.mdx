@@ -1,14 +1,14 @@
 ---
 title: 'Query version'
 description: 'Select which version of APL semantics a query runs with, and see what changes in query version 2026-09-25.'
-keywords: ['axiom documentation', 'documentation', 'axiom', 'query version', 'query_version', 'typed aggregations', '2026-09-25', '2025-12-10']
+keywords: ['axiom documentation', 'documentation', 'axiom', 'query version', 'query_version', 'typed aggregations', '2026-09-25', 'legacy']
 ---
 
 {/* TODO before merge: don't merge before axiom#20639 and APL#184 are deployed. */}
 
-Every Axiom organization has a query version. The query version decides how APL evaluates a query, for example which type an aggregation returns. A query can select the newest query version with a `set query_version` statement, while your organization stays on an older one.
+Every Axiom organization has a query version. The query version decides how APL evaluates a query, for example which type an aggregation returns. A query can select the newest query version with a `set query_version` statement while your organization stays on the legacy version.
 
-On January 18, 2027, Axiom moves all organizations to query version `2026-09-25`. If the Organization settings page doesn't show a button to migrate to the new query version, your organization already uses `2026-09-25`.
+Organizations created before October 2026 may still use the legacy APL query version. Owners and admins can update their organization to `2026-09-25` in **Settings > General**. On January 18, 2027, Axiom automatically moves all remaining organizations on the legacy version to `2026-09-25`. If **Settings > General** doesn't show a **Query version** section with an update button, your organization already uses `2026-09-25`.
 
 ## Syntax
 
@@ -26,10 +26,8 @@ set query_version='2026-09-25';
 
 | Version | Status | What changes |
 | --- | --- | --- |
-| `2025-12-10` | On January 18, 2027, Axiom moves all organizations from this version to `2026-09-25`. | The baseline. Aggregations such as `sum`, `min`, `max` and `percentile` return floating-point numbers. |
-| `2026-09-25` | The newest version. Your organization uses it if the Organization settings page doesn't show a button to migrate. | Aggregations keep the type of their input, and type checks are stricter. See [Changes in 2026-09-25](#changes-in-2026-09-25). |
-
-Under `2026-09-25`, typed aggregations are fixed by the query version, and setting the `typed_aggregations` option returns an error.
+| Legacy | Organizations created before October 2026 may still use this version. Owners and admins can update early in **Settings > General**. On January 18, 2027, Axiom automatically moves all remaining organizations from this version to `2026-09-25`. | The baseline. Aggregations such as `sum`, `min`, `max` and `percentile` return floating-point numbers. |
+| `2026-09-25` | The newest version. Your organization uses it if **Settings > General** doesn't show a **Query version** section with an update button. | Aggregations keep the type of their input, and type checks are stricter. See [Changes in 2026-09-25](#changes-in-2026-09-25). |
 
 ## Changes in 2026-09-25
 
@@ -43,7 +41,7 @@ The last column of the table in [Queries that return a different value](#queries
 
 ### Result types of aggregations
 
-| Aggregation | Input column | 2025-12-10 | 2026-09-25 |
+| Aggregation | Input column | Legacy | 2026-09-25 |
 | --- | --- | --- | --- |
 | `sum`, `sumif`, `sumw` | integer | float | integer |
 | | timespan | float (nanoseconds) | timespan |
@@ -61,13 +59,13 @@ These don't change: `count`, `countif`, `dcount`, `dcountif`, `stdev`, `variance
 
 How the values look in a query response:
 
-| Result | 2025-12-10 | 2026-09-25 |
+| Result | Legacy | 2026-09-25 |
 | --- | --- | --- |
 | `max(_time)` | `1.708734e+18`, type `float` | `"2024-02-24T00:20:00Z"`, type `datetime` |
 | `avg(duration)` | `2.5e+09`, type `float` | `"2.5s"`, type `timespan` |
 | `sum(requests)` | `7`, type `float` | `7`, type `integer` |
 
-A typed result has the same form as the field it was computed from. Sums of large integers are exact. On `2025-12-10`, they were rounded above 2^53.
+A typed result has the same form as the field it was computed from. Sums of large integers are exact. On the legacy version, they were rounded above 2^53.
 
 For `histogram` over an integer column, the bucket bounds are whole numbers, so bucket edges can move. For example, `from: 1, to: 2.5` becomes `from: 1, to: 3`.
 
@@ -75,7 +73,7 @@ For `histogram` over an integer column, the bucket bounds are whole numbers, so 
 
 These queries run on both versions but return a different value.
 
-| Pattern | 2025-12-10 | 2026-09-25 | To keep the old behavior |
+| Pattern | Legacy | 2026-09-25 | To keep the old behavior |
 | --- | --- | --- | --- |
 | Dividing an integer aggregate by an integer: `sum(x) / count()`, `(max(x) + min(x)) / 2`, `sum(bytes) / 1024` | `2.33` | `2` (the fraction is dropped) | `todouble(sum(x)) / count()`, `sum(bytes) / 1024.0` |
 | Dividing a duration by a number to change its unit: `avg(duration) / 1000000` | `2500` (milliseconds as a number) | `2.5µs` (still a duration) | `avg(duration) / 1ms` |
@@ -108,7 +106,7 @@ The last column shows what to write instead.
 
 ### What becomes possible
 
-These failed or were awkward on `2025-12-10`:
+These failed or were awkward on the legacy version:
 
 - `min` and `max` work on string and boolean columns.
 - Date functions accept a timestamp aggregate directly: `format_datetime(max(_time), 'yyyy-MM-dd')`, `datetime_diff('second', max(_time), min(_time))`, `bin(min(_time), 1d)`, `max(_time) - 1h`.
