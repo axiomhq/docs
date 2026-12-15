@@ -145,8 +145,10 @@ A metadata value can be a template too. Axiom renders it with the variables on t
 When the monitor notifies by group, incident.io, PagerDuty, Opsgenie, and Jira Service Management get one alert for each group, and Axiom renders the value for each alert with `.Groups` holding only that group. A custom webhook gets the value rendered for each group in `.Groups[].Metadata`. A rendered value longer than 1 KB counts as a failure. Elsewhere, the value renders once for the whole notification. For example, this value links each group’s alert to its own dashboard:
 
 ```text
-https://grafana.example.com/d/abc?var-vendor={{ index (index .Groups 0).Values "vendor" }}
+https://grafana.example.com/d/abc?var-vendor={{ index (index .Groups 0).Values "vendor" | urlquery }}
 ```
+
+`urlquery` encodes the value for a URL. Without it, values that contain characters such as `&`, `#`, or spaces break the link.
 
 When you save a monitor, Axiom renders its metadata templates against the sample notifications of the monitor type and rejects a template that fails. If a value fails when Axiom sends a notification, Axiom sends the value as written.
 
