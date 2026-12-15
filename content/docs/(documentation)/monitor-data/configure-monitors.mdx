@@ -33,6 +33,46 @@ For threshold and anomaly monitors, expand **Notification settings** in the edit
 
 In the monitor editor, expand **Labels** and select the labels to assign. The changes take effect when you save the monitor. For more information, see [Organize resources with labels](/reference/resource-labels).
 
+## Metadata
+
+Metadata is a set of key-value pairs that the notifications of a monitor carry, such as the team that owns the monitor or a link to a runbook.
+
+To add metadata, expand **Metadata** in the settings of the monitor editor and enter a JSON object of string values, for example:
+
+```json
+{
+  "team": "checkout",
+  "runbook": "https://wiki.example.com/runbooks/checkout"
+}
+```
+
+The changes take effect when you save the monitor. To add metadata through the API, use the `metadata` field of the [create monitor](/restapi/endpoints/createMonitor) and [update monitor](/restapi/endpoints/updateMonitor) endpoints. An update that leaves out `metadata` keeps the stored values, and `{}` removes them.
+
+A monitor has at most 20 metadata keys. Keys are 1 to 64 characters long and use letters, digits, `_`, `.`, and `-`. Values are at most 1,024 bytes long. Notifiers set the following keys themselves, so you can’t use them: `monitor_id`, `monitor_name`, `description`, `labels`, `Labels`, `group`, `groups`, `Group`, `value`, `level`, `body`, and keys that start with `group.`.
+
+The notifiers of the monitor send metadata as follows:
+
+- [incident.io](/monitor-data/incident-io-notifier#alert-metadata): in the alert metadata.
+- [PagerDuty](/monitor-data/pagerduty#custom-details): in the custom details of the incident.
+- [Opsgenie](/monitor-data/opsgenie-notifier#alert-details) and [Jira Service Management](/monitor-data/jira-service-management-notifier#alert-details): in the details of the alert.
+- [Custom webhooks](/monitor-data/custom-webhook-notifier): in `.Metadata`, when the template of the notifier reads it.
+
+Other notifiers send metadata only when the message template of the monitor reads it, for example `{{ index .Metadata "team" }}`.
+
+### Metadata templates
+
+A metadata value that contains `{{` is a template in [Go template syntax](https://pkg.go.dev/text/template). Axiom renders it for each notification with the same variables as message templates, except `.Metadata`. Use it to send a value that depends on the alert, such as a link to a dashboard filtered to the group that triggered:
+
+```text
+https://app.axiom.co/ORG_ID/dashboards/DASHBOARD_ID?v_service={{ index (index .Groups 0).Values "service" | urlquery }}
+```
+
+Use `urlquery` when you put a value in a URL. Without it, values that contain characters such as `&`, `#`, or spaces break the link.
+
+When the monitor notifies by group, Axiom renders the template for each group in incident.io, PagerDuty, Opsgenie, and Jira Service Management alerts, and for each entry of `.Groups` in a custom webhook. In these cases, `.Groups` holds only that group. Elsewhere, Axiom renders the template once for the whole notification, and `index .Groups 0` is the first group of the notification.
+
+When you save a monitor, Axiom renders its metadata templates against sample notifications and rejects a template that fails, such as one that reads a variable that doesn’t exist. A group key or index that doesn’t exist renders as an empty string, so check the key names against the query of the monitor. If a template fails when Axiom sends a notification, Axiom sends the value as written and records the error with the delivery.
+
 ## Show annotations in monitor charts
 
 Threshold and anomaly monitors support annotations in **Recent activity** and in chart previews.

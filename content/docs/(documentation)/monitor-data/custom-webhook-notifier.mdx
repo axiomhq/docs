@@ -35,6 +35,7 @@ To create a custom webhook notifier, follow these steps:
     - `.Title` is the notification title.
     - `.Value` is the value that gave rise to the monitor triggering or resolving. It applies to threshold and anomaly monitors. When a threshold or anomaly monitor resolves because its query stops returning data for a series (for example, a grouped series that goes idle or drops out), there’s no current value to report and `.Value` is `0`.
     - `.MatchedEvent` is a JSON object. It’s only applicable if the notification corresponds to a match monitor or a new values monitor. For a match monitor, it’s the event that matched the criteria of the monitor. For a new values monitor, it’s one row of the query results that holds the new value.
+    - `.Metadata` is the [metadata](/monitor-data/configure-monitors#metadata) of the monitor, with metadata templates rendered. Read a value with `{{index .Metadata "team"}}`, or include all of it with `{{jsonObject .Metadata}}`.
     - `.GroupKeys` and `.GroupValues` are JSON arrays that contain the keys and the values returned by the group-by attributes of your query. They’re only applicable if the APL query of the monitor groups by a non-time field.
     You can fully customize the content of the webhook to match the requirements of your environment.
 1. Optional: In **Webhook headers**, add headers to the POST request. For sensitive values such as authentication tokens, use **Webhook secret headers**. Axiom encrypts these values and hides them when you edit the notifier.
@@ -42,7 +43,7 @@ To create a custom webhook notifier, follow these steps:
 
 ## Template functions
 
-Use `jsonObject` to include `.MatchedEvent` as a JSON object, and `jsonArray` to include arrays such as `.GroupKeys` or `.Labels`.
+Use `jsonObject` to include `.MatchedEvent` or `.Metadata` as a JSON object, and `jsonArray` to include arrays such as `.GroupKeys` or `.Labels`.
 
 Use `jsonString` to quote a string as JSON, for example `"name": {{jsonString .Name}}`. To include the matched event as a string, use `"event": "{{escapedJSON .MatchedEvent}}"`.
 
