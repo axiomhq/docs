@@ -113,11 +113,15 @@ test('shared icon cards match the www treatment with compact docs spacing', asyn
   }
 
   await page.goto('/docs/apps/introduction');
-  const extensionCards = page.locator('.app-cards > .icon-card');
-  await expect(extensionCards).toHaveCount(14);
-  await expect(extensionCards.first()).toHaveClass(/app-card/);
-  await expect(extensionCards.first()).toHaveCSS('gap', '24px');
-  await expect(extensionCards.first()).toHaveAttribute('href', '/docs/apps/lambda');
+  await expect(page.getByRole('heading', { name: 'Integrations', exact: true, level: 1 })).toBeVisible();
+  const firstExtensionCard = page.locator('.app-cards > .icon-card').first();
+  await expect(firstExtensionCard).toHaveClass(/app-card/);
+  await expect(firstExtensionCard).toHaveCSS('gap', '24px');
+  await expect(firstExtensionCard).toHaveAttribute('href', '/docs/apps/lambda');
+  await expect(firstExtensionCard.locator('.icon-card-icon img')).toHaveAttribute(
+    'src',
+    '/docs/doc-assets/icons/integrations/aws/Arch_AWS-Lambda_48.svg',
+  );
 });
 
 test('landing platform rows stay simple and contained across breakpoints', async ({ page }, testInfo) => {
@@ -767,6 +771,47 @@ test('only the topmost active sidebar parent is highlighted at every nesting dep
   await expect(deepActivePage).toHaveCSS(
     'background-color',
     interactionColors.selected,
+  );
+});
+
+test('Docs sidebar exposes integrations, Splunk products, and security workflows', async ({ page }, testInfo) => {
+  await page.goto('/docs/apps/introduction');
+  if (testInfo.project.name === 'mobile-chromium') {
+    await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+  }
+
+  const sidebar = page.getByRole('navigation', { name: 'Page navigation' });
+  const understandData = sidebar.locator('.sidebar-group').filter({
+    has: page.getByRole('heading', { name: /^Understand data$/i }),
+  });
+  const folders = understandData.locator(':scope > div > details > summary');
+  await expect(folders).toHaveText(['Console', 'AI agents', 'Integrations', 'Axiom for Splunk']);
+
+  const integrations = understandData.locator(':scope > div > details[open]').filter({
+    has: page.getByText('Integrations', { exact: true }),
+  });
+  await expect(integrations.locator(':scope > summary [data-slot="sidebar-icon"]')).toBeVisible();
+  await expect(integrations.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'href', '/docs/apps/introduction',
+  );
+
+  await folders.filter({ hasText: /^Axiom for Splunk$/ }).click();
+  await expect(sidebar.getByText('Axiom for Splunk app', { exact: true })).toBeVisible();
+  await expect(sidebar.getByText('Axiom Portal for Splunk', { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Security and compliance', exact: true })).toHaveAttribute(
+    'href', '/docs/platform-overview/security',
+  );
+
+  const security = sidebar.locator('summary').filter({ hasText: /^Security$/ });
+  await expect(security.locator('[data-slot="sidebar-icon"]')).toBeVisible();
+  await security.click();
+  await expect(sidebar.getByRole('link', { name: 'Send OCSF data', exact: true })).toHaveAttribute(
+    'href', '/docs/use-cases/ocsf/send-data',
+  );
+
+  await page.goto('/docs/send-data/methods');
+  await expect(page.getByRole('link', { name: 'OCSF via Cribl Stream', exact: true })).toHaveAttribute(
+    'href', '/docs/use-cases/ocsf/send-data',
   );
 });
 

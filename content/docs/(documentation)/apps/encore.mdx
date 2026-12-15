@@ -1,0 +1,52 @@
+---
+title: 'Connect Axiom with Encore'
+description: 'Send OpenTelemetry traces, logs, and metrics from Encore apps to Axiom.'
+overview: 'OpenTelemetry traces, logs, and metrics from Encore apps'
+sidebarTitle: Encore
+keywords: ['axiom', 'encore', 'opentelemetry', 'traces', 'logs', 'metrics']
+logoId: 'encore'
+---
+
+[Encore](https://encore.dev) provides the Cloud SDK for defining backend services and infrastructure in code and the Encore Platform for deploying applications to your own AWS or Google Cloud account.
+
+Use the built-in Axiom destination in the Encore Platform to export OpenTelemetry traces, logs, and metrics from your deployed apps. Choose which signals to send from each environment.
+
+## Prerequisites
+
+- Deploy an app built with the Cloud SDK on the [Encore Platform](https://app.encore.dev).
+- [Create three separate datasets](/reference/datasets#create-dataset) in the same [Axiom edge deployment](/reference/edge-deployments), either US East 1 (AWS) or EU Central 1 (AWS).
+  - Create an Events dataset for traces, for example `encore-traces`.
+  - Create an Events dataset for logs, for example `encore-logs`.
+  - Create a Metrics dataset for OpenTelemetry metrics, for example `encore-metrics`.
+- Create an [Axiom API token](/reference/tokens#api-tokens) with ingest permission for all three datasets.
+
+## Add Axiom as a destination
+
+1. In the Encore Platform, open your app and select **Settings** in the app sidebar. Under **Integrations**, select **OpenTelemetry**.
+1. Click **Add destination**, and then select **Axiom**.
+1. Name the destination and select **US** or **EU** to match the edge deployment where you created the datasets.
+1. Enter the traces, logs, and metrics dataset names and your API token. Click **Save destination**.
+
+The **OpenTelemetry** page URL follows `/APP_SLUG/settings/integrations/observability`.
+
+## Enable export for an environment
+
+1. In the app sidebar, select **Environments** and open the environment you want to connect.
+1. In the environment sidebar, select **Configuration** and scroll to **Observability**.
+1. In the row for the destination you saved, select the **Traces**, **Logs**, or **Metrics** checkboxes for the signals you want to send. Click **Save changes**.
+1. Deploy the environment. Encore starts exporting the selected signals after the deploy.
+
+The environment’s **Configuration** page URL follows `/APP_SLUG/envs/ENV_SLUG/settings`. Encore’s built-in telemetry has separate controls in the same **Observability** section.
+
+If **Observability** is missing from **Configuration**, check that the environment is running a build made with the Cloud SDK. If you see **No external destinations available**, check that you saved the Axiom destination for this app.
+
+After you change the signals or rotate the token, redeploy each affected environment for the change to take effect.
+
+## Verify the export
+
+If you enabled traces, call an endpoint in the deployed app. Open the traces dataset in Axiom and find a span with the OpenTelemetry `service.namespace` resource attribute set to your Encore app slug. Open its trace to inspect the request. For each other signal you enabled, check the corresponding dataset for data from the same environment.
+
+## Next steps
+
+- [Explore traces in Axiom](/query-data/traces).
+- [Send OpenTelemetry data to Axiom](/send-data/opentelemetry).

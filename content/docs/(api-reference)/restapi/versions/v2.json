@@ -4407,6 +4407,219 @@
           }
         }
       }
+    },
+    "/correlations": {
+      "get": {
+        "description": "Lists correlation groups in the organization, sorted by name. The list is empty when the organization has none.",
+        "tags": [
+          "correlations"
+        ],
+        "operationId": "listCorrelations",
+        "responses": {
+          "200": {
+            "description": "Correlation groups.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Correlation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "datasets|read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "description": "Creates a correlation group. Use a slug that no other correlation group uses, and assign each dataset to only one group. Include at least one of `logsDataset`, `tracesDataset`, and `metricsDataset`.",
+        "tags": [
+          "correlations"
+        ],
+        "operationId": "createCorrelation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrelationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created correlation group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Correlation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid. For example, the slug contains unsupported characters, or the body includes no dataset."
+          },
+          "409": {
+            "description": "The slug or a dataset already belongs to another correlation group."
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "datasets|create"
+            ]
+          }
+        ]
+      }
+    },
+    "/correlations/{slug}": {
+      "get": {
+        "description": "Retrieves a correlation group by its slug.",
+        "tags": [
+          "correlations"
+        ],
+        "operationId": "getCorrelation",
+        "parameters": [
+          {
+            "description": "Slug of the correlation group.",
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[a-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correlation group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Correlation"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No correlation group has this slug."
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "datasets|read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "description": "Replaces a correlation group. The slug in the path is the current slug. A different slug in the body renames the group. Dataset fields are replaced, so a dataset kind omitted from the body is removed.",
+        "tags": [
+          "correlations"
+        ],
+        "operationId": "updateCorrelation",
+        "parameters": [
+          {
+            "description": "Current slug of the correlation group.",
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[a-z0-9_-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrelationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated correlation group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Correlation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid. For example, the slug contains unsupported characters, or the body includes no dataset."
+          },
+          "404": {
+            "description": "No correlation group has the slug in the path."
+          },
+          "409": {
+            "description": "The new slug or a dataset belongs to a different correlation group."
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "datasets|update"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "description": "Deletes a correlation group. Reuse its slug and datasets in a new group.",
+        "tags": [
+          "correlations"
+        ],
+        "operationId": "deleteCorrelation",
+        "parameters": [
+          {
+            "description": "Slug of the correlation group.",
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[a-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Correlation group deleted."
+          },
+          "404": {
+            "description": "No correlation group has this slug."
+          }
+        },
+        "security": [
+          {
+            "Auth": [
+              "datasets|delete"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5148,6 +5361,117 @@
           "value": {
             "description": "Constant value of any type"
           }
+        }
+      },
+      "Correlation": {
+        "type": "object",
+        "required": [
+          "name",
+          "slug",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "description": "Time the correlation group was created, in RFC 3339 format.",
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "logsDataset": {
+            "description": "Name of the logs dataset. Omitted when the correlation group has no logs dataset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "metricsDataset": {
+            "description": "Name of the metrics dataset. Omitted when the correlation group has no metrics dataset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "name": {
+            "description": "Display name of the correlation group.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "slug": {
+            "description": "Slug of the correlation group. Use lowercase letters, numbers, hyphens, and underscores.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[a-z0-9_-]+$"
+          },
+          "tracesDataset": {
+            "description": "Name of the traces dataset. Omitted when the correlation group has no traces dataset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "updatedAt": {
+            "description": "Time the correlation group was last changed, in RFC 3339 format.",
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        },
+        "example": {
+          "name": "Checkout",
+          "slug": "checkout",
+          "createdAt": "2024-03-18T10:00:00Z",
+          "updatedAt": "2024-03-18T10:00:00Z",
+          "logsDataset": "checkout-logs",
+          "tracesDataset": "checkout-traces",
+          "metricsDataset": "checkout-metrics"
+        }
+      },
+      "CorrelationInput": {
+        "type": "object",
+        "description": "Include at least one of `logsDataset`, `tracesDataset`, and `metricsDataset`.",
+        "required": [
+          "name",
+          "slug"
+        ],
+        "properties": {
+          "logsDataset": {
+            "description": "Name of the logs dataset. Omit this field when the correlation group has no logs dataset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "metricsDataset": {
+            "description": "Name of the metrics dataset. Omit this field when the correlation group has no metrics dataset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "name": {
+            "description": "Display name of the correlation group.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "slug": {
+            "description": "Slug of the correlation group. On update, a value different from the slug in the path renames the group. Use lowercase letters, numbers, hyphens, and underscores.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[a-z0-9_-]+$"
+          },
+          "tracesDataset": {
+            "description": "Name of the traces dataset. Omit this field when the correlation group has no traces dataset.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "example": {
+          "name": "Checkout",
+          "slug": "checkout",
+          "logsDataset": "checkout-logs",
+          "tracesDataset": "checkout-traces",
+          "metricsDataset": "checkout-metrics"
         }
       },
       "CreateAPIToken": {

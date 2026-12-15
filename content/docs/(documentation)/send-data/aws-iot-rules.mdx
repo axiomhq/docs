@@ -21,6 +21,8 @@ import ReplaceDatasetToken from "@/content/snippets/replace-dataset-token.mdx"
 
 Create a Lambda function with Python runtime and the following content. For more information, see the [AWS documentation](https://docs.aws.amazon.com/lambda/latest/dg/getting-started.html#getting-started-create-function). The Lambda function acts as an intermediary to process data from AWS IoT and send it to Axiom.
 
+The function code imports the `requests` module, which the Lambda Python runtime doesn’t include. Package it with your function code: install it into a new directory with `pip install requests -t .`, add your function file to the directory, zip the contents of the directory, and then upload the zip file to the Lambda function.
+
 ```python
 import os  # Import the os module to access environment variables
 import json  # Import the json module to handle JSON data
@@ -47,7 +49,7 @@ def lambda_handler(event, context):
     # Create the payload for the HTTP request
     payload = {
         "tags": {"source": "aws-iot"},  # Add a tag to indicate the source of the data
-        "events": [{"timestamp": event['timestamp'], "attributes": event}]  # Include the event data
+        "events": [{"timestamp": event.get('timestamp'), "attributes": event}]  # Include the event data
     }
 
     # Send a POST request to the Axiom API with the headers and payload
