@@ -5,7 +5,7 @@ sidebarTitle: Message templates
 keywords: ['axiom documentation', 'documentation', 'axiom', 'monitors', 'notifiers', 'message template', 'go template', 'slack', 'microsoft teams', 'discord', 'email']
 ---
 
-A message template replaces the title and body of the notifications a monitor sends. Each monitor has one template, and it applies to every supported notifier of the monitor. Write templates in [Go template syntax](https://pkg.go.dev/text/template). The title is plain text. The body is Markdown. For how each notifier shows it, see [How Axiom renders templates](#how-axiom-renders-templates).
+A message template replaces the title and body of the notifications a monitor sends. Each monitor has one template, and it applies to every supported notifier of the monitor. Write templates in [Go template syntax](https://pkg.go.dev/text/template). The title is plain text. The body is Markdown. For how each notifier shows it, see [What each notifier shows](#what-each-notifier-shows).
 
 Message templates apply to the following notifiers:
 
@@ -42,33 +42,30 @@ Set the `messageTemplate` object when you [create](/restapi/endpoints/createMoni
 }
 ```
 
-## How Axiom renders templates
-
-- Each field is at most 4 KB. Axiom rejects a larger template when you save it.
-- When you save a monitor, Axiom renders its template against the sample notifications of the monitor type. If a sample fails, Axiom rejects the template and shows the error.
-- If a template fails when Axiom sends a notification, Axiom sends the default message instead.
-- Axiom trims spaces and blank lines at the start and end of the rendered title and body.
-- Notices about the monitor’s own state, rather than about its alerts, always use the default message.
-
-Each notifier shows the rendered template in its own way:
+## What each notifier shows
 
 | Notifier | Title | Body |
 | --- | --- | --- |
-| Slack | Section of at most 3,000 characters | Converted to Slack mrkdwn. Section of at most 3,000 characters. |
-| Slack app | Plain-text header of at most 150 characters | Converted to Slack mrkdwn. Cut to 3,000 characters. |
-| Microsoft Teams | Cut to 256 characters if the card is longer than 24 KB | Markdown subset: bold, italic, lists, and links. Headings show as plain text. Shortened if the card is longer than 24 KB. |
-| Discord | Embed title of at most 256 characters | Markdown. Embed description of at most 4,096 characters, and 6,000 for the whole embed. |
-| Email | Email subject and heading. If the title is `Triggered:`, `Resolved:`, `Paused:`, or `Resumed:` followed by the monitor name, the email keeps its default subject and heading. | Markdown shown as formatted HTML. Cut to 2,750 characters. |
+| Slack | Up to 3,000 characters | Markdown shown as Slack formatting. Up to 3,000 characters. |
+| Slack app | Plain-text header of up to 150 characters | Markdown shown as Slack formatting. Up to 3,000 characters. |
+| Microsoft Teams | Up to 256 characters if the message is long | Bold, italic, lists, and links. Headings show as plain text. Long messages are shortened. |
+| Discord | Up to 256 characters | Markdown. Up to 4,096 characters. |
+| Email | Subject and heading of the email, up to 255 characters. If the title is `Triggered:`, `Resolved:`, `Paused:`, or `Resumed:` followed by the monitor name, the email keeps its default subject. | Markdown shown as formatted text. Up to 2,750 characters. |
+| Custom webhook | `.Title` in the webhook payload. Up to 1,024 characters. | `.Body` in the webhook payload. Up to 8,192 characters. |
 
-For Slack, Axiom converts bold, italic, strikethrough, links, headings, and lists to Slack mrkdwn. For example, `**bold**` becomes `*bold*`, `- item` becomes `• item`, and `[text](url)` becomes a Slack link. Inline code and code blocks stay as written.
+Text longer than a limit is cut.
 
-For email, Axiom shows the body’s Markdown as HTML: headings, bold, italic, strikethrough, inline code, code blocks, lists, blockquotes, horizontal rules, and links. Line breaks stay as written, and numbered lists keep their start number. Images show only their alt text. HTML tags and text such as `<no value>` show as text, and the lines after them keep their formatting. Axiom keeps a link only if its URL uses `http` or `https` and has a host. Other links, such as `mailto:` links, show as plain text. A body template replaces the monitor’s description in the email.
+In Slack, `**bold**` shows as bold, `- item` as a bullet, and `[text](url)` as a link. Inline code and code blocks stay as written.
 
-For a custom webhook, the notifier’s own template still sets the shape of the payload. The monitor’s message template sets what `.Title` and `.Body` print in that payload, and the notifier’s template escapes them for JSON. In `.Groups`, each group also has `.Title`, `.Body`, and `.Metadata`. When the monitor notifies by group, Axiom renders the message template for each group with `.Groups` holding only that group. If a metadata value is a template, each group also gets its own rendered `.Metadata`.
+In email, headings, bold, italic, strikethrough, code, lists, blockquotes, and links show as formatted text. Line breaks stay as written. Images show only their alt text, and HTML shows as text. Links work only with `http` and `https` URLs. A body template replaces the monitor’s description in the email.
 
-A group without content of its own prints the alert’s title, body, and metadata. That covers monitors without a message template or metadata template, monitors that don’t notify by group, and groups past the size limit below. If a template renders a group’s body empty, it stays empty.
+Notifications about the monitor itself, such as when Axiom pauses it, always use the default message.
 
-Axiom cuts a templated title to 1,024 characters and a templated body to 8,192. If the notifier’s template prints the body as raw JSON, keep the body within 8,192 characters, or the webhook fails. After 128 KB of webhook data, later groups get no content of their own. Use this payload template as an example:
+## Custom webhooks
+
+A custom webhook notifier has its own payload template, which sets the shape of the JSON it sends. The monitor’s message template sets what `.Title` and `.Body` contain in that payload.
+
+When the monitor notifies by group, each entry in `.Groups` has its own `.Title`, `.Body`, and `.Metadata`, written for that group. Use them to send one alert per group. For example, this payload template sends the alert title and a list of groups:
 
 ```json
 {
@@ -76,6 +73,10 @@ Axiom cuts a templated title to 1,024 characters and a templated body to 8,192. 
   "alerts": [{{ range $i, $g := .Groups }}{{ if $i }},{{ end }}{"title": "{{ $g.Title }}", "body": "{{ $g.Body }}"}{{ end }}]
 }
 ```
+
+If a group has no title or body of its own, it shows the alert’s title, body, and metadata. This happens when the monitor doesn’t use templates or doesn’t notify by group, and for some groups of very large alerts.
+
+If your payload template inserts `.Body` as raw JSON rather than as a string, keep the body under 8,192 characters. A longer body is cut, and Axiom doesn’t send the webhook.
 
 ## Variables
 
@@ -144,15 +145,15 @@ Threshold monitors with named levels have the following variables. On monitors w
 
 `.Metadata` holds the monitor’s metadata. Read a value with `index`, for example `{{ index .Metadata "team" }}`.
 
-A metadata value can be a template too. Axiom renders it with the variables on this page, except `.Metadata`, for each notification. Every notifier that sends metadata, such as incident.io, PagerDuty, Opsgenie, Jira Service Management, and custom webhooks, receives the rendered value, and `.Metadata` in a message template prints it.
+A metadata value can be a template too, using the variables on this page except `.Metadata`. Notifiers that send metadata, such as incident.io, PagerDuty, Opsgenie, Jira Service Management, and custom webhooks, receive the result, and `.Metadata` in a message template prints it.
 
-When the monitor notifies by group, incident.io, PagerDuty, Opsgenie, and Jira Service Management get one alert for each group, and Axiom renders the value for each alert with `.Groups` holding only that group. A custom webhook gets the value rendered for each group in `.Groups[].Metadata`. Elsewhere, the value renders once for the whole notification. For example, this value links each group’s alert to its own dashboard:
+When the monitor notifies by group, the value is filled in separately for each group’s alert. For example, this value links each group’s alert to its own dashboard:
 
 ```text
 https://grafana.example.com/d/abc?var-vendor={{ index (index .Groups 0).Values "vendor" }}
 ```
 
-When you save a monitor, Axiom renders its metadata templates against the sample notifications of the monitor type and rejects a template that fails. A rendered value longer than 1 KB counts as a failure. If a value fails when Axiom sends a notification, Axiom sends the value as written.
+A metadata value is at most 1 KB after the template is filled in. A longer value counts as a failure. If a metadata template fails when Axiom sends an alert, the alert gets the value as you wrote it.
 
 ## Functions
 
@@ -172,12 +173,15 @@ Message templates support the following functions:
 
 Numbers only compare with numbers of the same kind. All number variables are decimal numbers, so write `100.0` rather than `100` when you compare them.
 
-Templates have the following limits:
+## Limits
 
+- The title and body templates are each up to 4 KB.
+- When you save a monitor, Axiom tries its message and metadata templates on sample alerts. If one fails, Axiom shows the error and doesn’t save.
+- If a template fails when Axiom sends an alert, Axiom sends the default message instead.
 - `define`, `template`, and `block` aren’t supported.
-- `range` works only over a field, such as `.Labels`, `.Groups`, or `.Values`. Nest `range` at most two levels deep.
-- Axiom renders at most 100 entries of each list or map.
-- A rendered title or body is at most 16 KB, and rendering takes at most 100 ms.
+- `range` works only over a field, such as `.Labels`, `.Groups`, or `.Values`, and nests at most two levels deep.
+- Templates see at most 100 entries of each list or map.
+- A filled-in title or body is up to 16 KB, and filling in a template takes at most 100 ms.
 - `printf` widths and precisions are below 1000.
 
 ## Examples
