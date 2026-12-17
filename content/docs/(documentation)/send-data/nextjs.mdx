@@ -376,7 +376,7 @@ To customize the reports sent to Axiom, use the `onError` and `onSuccess` functi
 In the `lib/axiom/server.ts` file, use the `transformRouteHandlerErrorResult` and `transformRouteHandlerSuccessResult` functions to customize the data sent to Axiom by adding fields to the report object:
 
 ```ts [expandable]
-import { Logger, AxiomJSTransport } from '@axiomhq/logging';
+import { Logger, AxiomJSTransport, EVENT } from '@axiomhq/logging';
 import { 
   createAxiomRouteHandler, 
   getLogLevelFromStatusCode, 
@@ -394,15 +394,15 @@ export const withAxiom = createAxiomRouteHandler(logger, {
     }
     const [message, report] = transformRouteHandlerErrorResult(error);
     report.customField = "customValue";
-    report.request.searchParams = new URL(error.req.url).searchParams;
+    report[EVENT].request.searchParams = Object.fromEntries(new URL(error.req.url).searchParams);
 
-    logger.log(getLogLevelFromStatusCode(report.statusCode), message, report);
+    logger.log(getLogLevelFromStatusCode(report[EVENT].request.statusCode), message, report);
     logger.flush();
   },
   onSuccess: (data) => {
     const [message, report] = transformRouteHandlerSuccessResult(data);
     report.customField = "customValue";
-    report.request.searchParams = new URL(data.req.url).searchParams;
+    report[EVENT].request.searchParams = Object.fromEntries(new URL(data.req.url).searchParams);
 
     logger.info(message, report);
     logger.flush();
@@ -511,7 +511,7 @@ By default, Axiom uses the following log levels:
 To customize this behavior, provide a custom `logLevelByStatusCode()` function when logging errors from your route handler:
 
 ```ts [expandable]
-import { Logger, AxiomJSTransport, LogLevel } from '@axiomhq/logging';
+import { Logger, AxiomJSTransport, LogLevel, EVENT } from '@axiomhq/logging';
 import {
   createAxiomRouteHandler,
   nextJsFormatters,
@@ -536,9 +536,9 @@ export const withAxiom = createAxiomRouteHandler(logger, {
     }
     const [message, report] = transformRouteHandlerErrorResult(error);
     report.customField = 'customValue';
-    report.request.searchParams = new URL(error.req.url).searchParams;
+    report[EVENT].request.searchParams = Object.fromEntries(new URL(error.req.url).searchParams);
 
-    logger.log(getLogLevelFromStatusCode(report.statusCode), message, report);
+    logger.log(getLogLevelFromStatusCode(report[EVENT].request.statusCode), message, report);
     logger.flush();
   }
 });
@@ -548,7 +548,7 @@ export const withAxiom = createAxiomRouteHandler(logger, {
 Internally, the status code gets captured in the `transformErrorResult()` function using a `getNextErrorStatusCode()` function. To compose these functions yourself, create your own `getNextErrorStatusCode()` function and inject the result into the `transformErrorResult()` report.
 
 ```ts [expandable]
-import { Logger, AxiomJSTransport, LogLevel } from '@axiomhq/logging';
+import { Logger, AxiomJSTransport, LogLevel, EVENT } from '@axiomhq/logging';
 import {
   createAxiomRouteHandler,
   nextJsFormatters,
@@ -595,12 +595,12 @@ export const withAxiom = createAxiomRouteHandler(logger, {
     const [message, report] = transformRouteHandlerErrorResult(error);
 
     const statusCode = error.error instanceof Error ? getNextErrorStatusCode(error.error) : 500;
-    report.request.statusCode = statusCode;
+    report[EVENT].request.statusCode = statusCode;
 
     report.customField = 'customValue';
-    report.request.searchParams = new URL(error.req.url).searchParams;
+    report[EVENT].request.searchParams = Object.fromEntries(new URL(error.req.url).searchParams);
 
-    logger.log(getLogLevelFromStatusCode(report.statusCode), message, report);
+    logger.log(getLogLevelFromStatusCode(report[EVENT].request.statusCode), message, report);
     logger.flush();
   },
 });
