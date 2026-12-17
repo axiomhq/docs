@@ -119,8 +119,8 @@ describe('McpClientPicker', () => {
 describe('McpCodeBlock', () => {
   it('reports a copy only when the clipboard write succeeds', async () => {
     render(
-      <McpCodeBlock client="codex" action="copy_command">
-        <code>codex mcp login axiom</code>
+      <McpCodeBlock client="amp" action="copy_command">
+        <code>amp mcp add axiom https://mcp.axiom.co/mcp</code>
       </McpCodeBlock>,
     );
     const copy = screen.getByRole('button', { name: 'Copy code' });
@@ -131,7 +131,7 @@ describe('McpCodeBlock', () => {
     expect(events('docs_mcp_setup_action')).toEqual([]);
 
     fireEvent.click(copy);
-    await waitFor(() => expect(events('docs_mcp_setup_action')).toEqual([{ client: 'codex', action: 'copy_command' }]));
+    await waitFor(() => expect(events('docs_mcp_setup_action')).toEqual([{ client: 'amp', action: 'copy_command' }]));
   });
 });
 

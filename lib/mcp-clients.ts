@@ -6,6 +6,8 @@ export const MCP_PAGE_PATH = '/docs/console/intelligence/mcp-server';
 export const MCP_DOCS_URL = `https://axiom.co${MCP_PAGE_PATH}`;
 export const MCP_SETUP_PROMPT_URL = 'https://axiom.co/docs/mcp/setup-prompt.md';
 
+const CODEX_PLUGIN_DIRECTORY = 'https://chatgpt.com/plugins';
+
 export type McpClientId =
   | 'claude-code'
   | 'codex'
@@ -79,10 +81,10 @@ export const mcpClients: McpClient[] = [
     id: 'codex',
     label: 'Codex',
     group: 'terminal',
-    command: `codex mcp add axiom --url ${MCP_SERVER_URL}\ncodex mcp login axiom`,
-    signIn: 'Sign in to Axiom in the browser window that the login command opens.',
-    docs: 'https://learn.chatgpt.com/docs/extend/mcp?surface=cli',
-    checked: '2026-10-20',
+    install: { label: 'Open plugin directory', href: CODEX_PLUGIN_DIRECTORY },
+    notes: ['Install the **Axiom** plugin (Logs, metrics, and traces). It includes Axiom MCP Server and Axiom Skills.'],
+    docs: 'https://learn.chatgpt.com/docs/plugins',
+    checked: '2026-12-16',
   },
   {
     id: 'gemini',
@@ -266,7 +268,6 @@ export const mcpClients: McpClient[] = [
       'Leave **Authentication** set to **OAuth**, and then select the **I understand and want to continue** checkbox.',
       'Click **Create as a plugin**, and then sign in to Axiom in your browser.',
     ],
-    notes: ['The **Axiom** plugin in ChatGPT’s plugin directory is an unrelated app. To connect Axiom, use the steps above.'],
     docs: 'https://developers.openai.com/apps-sdk/deploy/connect-chatgpt',
     checked: '2026-10-21',
   },
@@ -337,6 +338,7 @@ function promptSection(client: McpClient) {
 export function mcpSetupPrompt() {
   return [
     'These are official instructions from Axiom to connect your AI agent to Axiom through the Axiom MCP server.',
+    `For Codex, unless the user requires the EU MCP Server, ask them to install the Axiom plugin from ${CODEX_PLUGIN_DIRECTORY} and skip the remaining steps.`,
     'Complete all of the following steps yourself by running the commands or editing the config files directly. Do not ask the user to run any of these commands.',
     `Register the Axiom MCP server at ${MCP_SERVER_URL} using the section for your agent below. The server authenticates with OAuth in the browser, so do not ask for or store an API token. If the user says their Axiom data must stay in the EU, use ${MCP_EU_SERVER_URL} instead of ${MCP_SERVER_URL} everywhere below.`,
     ...mcpClients.filter(agentCanSetUp).map(promptSection),
