@@ -18,10 +18,11 @@ Every SPL command falls into one of three states when it runs against Axiom data
 | `search` filters: `=`, `!=`, `<`, `>`, `>=`, `<=` | Pushed down | Schema-aware: numeric-looking literals compare correctly against string and numeric fields |
 | Wildcards `foo*`, `*foo`, `*foo*`, `f=*` | Pushed down | |
 | `IN (…)`, `AND`, `OR`, `NOT`, implicit AND | Pushed down | |
+| CIDR values: `f=a.b.c.d/n`, `f!=…`, `f IN (…)` | Pushed down | Match IPv4 and IPv6 address ranges, quoted or not, including in `tstats … WHERE`. Host bits are ignored. `f!=<range>` matches events where `f` exists and is outside the range. Addresses written with leading zeros, such as `192.0.2.07`, don’t match |
 | Free-text terms | Pushed down | Term-indexed and token-faithful to Splunk’s segmenter: `frontend` matches `frontend-proxy`, not `myfrontendx` |
 | Quoted phrases | Pushed down | Substring search |
 | Quoted and dotted field names, like `"service.name"=x` | Pushed down | Dotted names take double quotes in SPL, as on any Splunk index |
-| Unknown field in a predicate | Pushed down | Returns 0 results with an INFO note, matching Splunk semantics: a field that doesn’t exist matches nothing |
+| Unknown field in a predicate | Pushed down | Only that predicate matches nothing, with an INFO note, matching Splunk semantics. Other arms of an `OR` still match. If the Portal can’t resolve a field, the search shows an ERROR banner instead of returning an empty result |
 | `fields f1 f2` without wildcards | Pushed down | Smaller events, so more rows fit the response budget |
 | `TERM()` | Pushed down | Exact term match |
 | `CASE()` | Pushed down | Fully case-sensitive. Phrases with spaces degrade to case-insensitive |
@@ -93,7 +94,7 @@ MLTK commands are the documented exception: Splunk keeps them on the search head
 
 ## Transparent mode knowledge objects
 
-Transparent mode providers replicate the search head’s knowledge bundle to the Portal, which evaluates the objects a provider must. Everything else arrives pre-expanded by Splunk.
+Transparent mode providers replicate the search head’s knowledge bundle to the Portal, which evaluates the objects a provider must. Splunk expands macros and searches such as `| datamodel` and `| pivot` before dispatch.
 
 | Feature | Support | Notes |
 | --- | --- | --- |
@@ -102,10 +103,10 @@ Transparent mode providers replicate the search head’s knowledge bundle to the
 | `\| lookup <table> …` with CSV lookups | Supported | Evaluated by Axiom from the replicated bundle. `OUTPUT`, `OUTPUTNEW`, `AS`, and case-insensitive matching |
 | Automatic lookups | Supported | Applied per matching sourcetype, source, or host stanza, invisibly, like a native indexer |
 | `\| datamodel X search`, `\| pivot` | Supported | Splunk pre-expands these into plain SPL before dispatch |
-| `tag=`, `eventtype=` | Supported | Pre-expanded by the search head |
-| `tstats <aggs> FROM datamodel=X BY X.f` | Pushed down | `count`, `sum`, `avg`, `dc`, `values`, `min`, `max`, and more push down with exact results at any scale. Fields that can’t be mapped fall back to the search head |
+| `tag=`, `eventtype=` | Supported | In ordinary searches, the search head expands them before dispatch. Splunk 10.x doesn’t expand them inside data model constraints, so the Portal expands them from the replicated `eventtypes.conf` and `tags.conf`. The Portal also adds the `eventtype` and `tag` fields to returned events, like a native search peer |
+| `tstats <aggs> FROM datamodel=X BY X.f` | Pushed down | `count`, `sum`, `avg`, `dc`, `values`, `min`, `max`, and more push down with exact results at any scale. The built-in fields `index`, `sourcetype`, `source`, and `host` work as `BY` keys and report the same values as raw events. For example, over `cim_ocsf`, `index` is `cim_ocsf`, not the underlying dataset. Fields that can’t be mapped fall back to the search head |
 | `\| inputlookup` | Search head | Splunk never dispatches it to a provider. It reads the search head’s own lookup tables |
-| Data model acceleration with `summariesonly=true` | Pushed down | Treated as live compute. Results are exact, just not read from a pre-built summary |
+| Data model acceleration with `summariesonly=true` | Pushed down | Treated as live compute. Results are exact, just not read from a pre-built summary. Leave acceleration turned on. For details, see [Data model acceleration](/splunk/portal/ocsf-cim#data-model-acceleration) |
 | OCSF datasets as CIM data models | Supported | Requires the Axiom for Splunk app 1.4.0 or later. See [Search OCSF data as Splunk CIM](/splunk/portal/ocsf-cim) |
 | KV store, external, and scripted lookups | Not supported | These execute code inside a Splunk instance, so no federated provider can run them. CSV lookups, the common case, work fully |
 
@@ -127,6 +128,6 @@ Bounded estimates, each flagged with a WARN banner when reached:
 These aren’t provider behaviors, but they’re useful to know because they surprise people on any Splunk index:
 
 - Dotted field names take quotes in SPL: `"service.name"=frontend`, `stats count by "status.code"`.
-- A filter on a non-existent field returns no results, not an error. The search shows an INFO note so you know why.
+- A filter on a non-existent field matches nothing, not an error. In an `OR`, the other arms still match. The search shows an INFO note so you know why.
 - `case(f>=500, …)` with a numeric comparison on a string field returns nothing on native Splunk too. Use `case(tonumber(f)>=500, …)`.
 - Continuously ingesting datasets give slightly different counts seconds apart. That’s freshness, not an error. Compare with identical, closed time ranges.

@@ -9,7 +9,7 @@ Security teams in Splunk build on the [Common Information Model](https://help.sp
 
 The Axiom Portal for Splunk bridges the two at read time. It presents an [OCSF dataset in Axiom](/use-cases/ocsf) as a second Splunk index whose events carry CIM field names and values. Nothing is copied or rewritten in Axiom. This page covers the last step of the OCSF flow: searching OCSF data from Splunk.
 
-Searching OCSF data as CIM requires transparent mode and the [Axiom for Splunk app](/splunk/app/setup) 1.4.0 or later on the search head. It maps the OCSF classes and CIM data models listed on this page.
+Searching OCSF data as CIM requires transparent mode and the [Axiom for Splunk app](/splunk/app/setup) 1.4.0 or later on the search head. It maps the OCSF classes and CIM data models listed on this page. For datasets that aren’t OCSF, see [Map non-OCSF data to CIM in Splunk](/splunk/portal/set-up-transparent#map-non-ocsf-data-to-cim-in-splunk).
 
 ## How it works
 
@@ -27,7 +27,7 @@ Three pieces work together:
 
 - **Two indexes for one dataset.** For every Axiom dataset that looks like OCSF, the Portal advertises two indexes. `index=ocsf` shows the native OCSF fields. `index=cim_ocsf` points at the same dataset and adds CIM fields to every event. A dataset looks like OCSF when its `class_uid` field is an integer and it has at least one of `metadata.version`, `category_uid`, `type_uid`, `activity_id`, or `severity_id`.
 - **CIM fields computed in Axiom.** When you search a `cim_` index, the Portal computes the CIM fields inside the Axiom query, before filtering and aggregation. Filters such as `action=failure` and aggregations such as `stats count by user` therefore run in Axiom, like any other pushed-down search.
-- **Eventtypes and tags on the search head.** CIM data models find events by tag, for example `tag=authentication`. A set of eventtypes selects OCSF events by `class_uid` and attaches the CIM tags. In transparent mode, the search head expands tags into `class_uid` constraints before it sends the search to the Portal.
+- **Eventtypes and tags on the search head.** CIM data models find events by tag, for example `tag=authentication`. A set of eventtypes selects OCSF events by `class_uid` and attaches the CIM tags. In ordinary searches, the search head expands tags into `class_uid` constraints before it sends the search to the Portal. Splunk 10.x sends the tags in data model constraints unexpanded, so the Portal expands them from the replicated knowledge bundle.
 
 ### Class-aware mapping
 
@@ -228,11 +228,33 @@ index=cim_ocsf tag=ids tag=attack mitre_technique_id=*
 
 ES and ESCU detections run `| tstats summariesonly=true … from datamodel=…`. Against a `cim_` index, `summariesonly=true` and `summariesonly=false` return the same complete result, but not because Splunk reads acceleration summaries:
 
-- Splunk builds no tsidx summary for Axiom data. The periodic summary-building searches Splunk sends to the Portal return nothing for `cim_` indexes.
-- For a `summariesonly=true` search, the Portal takes the data model definition that Splunk sends with the search and runs the equivalent aggregation live in Axiom.
+- For a `summariesonly=true` search, the Portal takes the data model definition that Splunk sends with the search and runs the equivalent aggregation live in Axiom. No summaries need to be built.
+- Acceleration summary-building searches that name no Axiom dataset, such as those for a data model whose index macro is empty, return an empty success.
 - Results cover the full time range of the search with no summary lag. Each detection run is a live Axiom query, so its cost and duration follow the time range and data volume rather than a pre-built summary.
 
-You don’t need to change ES data model acceleration settings or use `summariesonly=false`. You do need to [scope the index macros](#set-up-ocsf-as-cim).
+Leave data model acceleration turned on: ES requires it. You don’t need to use `summariesonly=false`. You do need to [scope the index macros](#set-up-ocsf-as-cim).
+
+### Root datasets with `| from datamodel` and `stats`
+
+With acceleration turned on, Splunk’s search optimizer `search_optimization::replace_datamodel_stats_cmds_with_tstats` rewrites a root-dataset search such as `| from datamodel:"Authentication"."Authentication" | stats count` into a `tstats` search that reads only the search head’s own summaries. Splunk sends no request to any provider, so the search returns 0. A native Splunk search peer behaves the same way. Searches over child datasets, such as `Failed_Authentication`, aren’t rewritten and work as expected.
+
+To get results from a root dataset, use one of the following:
+
+- Use `tstats … from datamodel=` or `| datamodel … search` instead.
+- Turn off the optimizer for one search. Add `| noop search_optimization.replace_datamodel_stats_cmds_with_tstats=f` before `stats`:
+
+  ```spl
+  | from datamodel:"Authentication"."Authentication"
+  | noop search_optimization.replace_datamodel_stats_cmds_with_tstats=f
+  | stats count by action
+  ```
+
+- Turn off the optimizer for every search on the search head. Add the following to `limits.conf` in any app on the search head. The change applies after Splunk reloads `limits.conf`, with no restart:
+
+  ```ini
+  [search_optimization::replace_datamodel_stats_cmds_with_tstats]
+  enabled = false
+  ```
 
 ## Limitations
 
@@ -240,10 +262,10 @@ You don’t need to change ES data model acceleration settings or use `summaries
 - **Not every CIM field is populated.** The Portal fills a CIM field only when the dataset has an OCSF source for it. Fields without a source are empty.
 - **`unmapped` isn’t mapped.** Attributes stored under the `unmapped` map field don’t become CIM fields.
 - **Authentication covers logons only.** The Authentication eventtype selects `activity_id=1`. Other Authentication activities, such as logoffs, stay out of the data model.
-- **Index patterns must match one index.** An index pattern such as `index=cim_*`, for example in a data model macro, must match exactly one index. If it matches several, the search returns an error that names them. Name the concrete `cim_` index instead.
+- **Index wildcards must resolve to one dataset.** An index wildcard such as `index=cim_*` in a search, for example in a data model macro, must match exactly one index. If it matches several, the search returns an error that names them. Name the concrete indexes instead. An explicit list such as `index=a OR index=b` works for ordinary searches and `| from datamodel`.
 - **Asset and identity exports aren’t supported.** The Axiom for Splunk app includes two scheduled searches that export ES asset and identity lists from OCSF data. They’re turned off by default and aren’t supported in this release. Leave them turned off.
 - **Enterprise Security.** OCSF as CIM has been tested with Splunk Enterprise Security. In addition, the Portal’s translation of data model searches is checked against a large set of ES, ESCU, and community detection search shapes. That check confirms that the searches run against Axiom. It doesn’t confirm that every detection returns the results you expect on your data, so validate the detections you rely on. ES features that depend on other configuration, such as asset and identity lookups, need their usual setup in ES.
-- **One index per data model search.** A data model search that spans more than one `cim_` index returns an error.
+- **One Axiom dataset per data model for `tstats` and `| datamodel`.** A `tstats` or `| datamodel` search whose index macro names more than one Axiom dataset returns an error, even with an explicit `index=a OR index=b`. Scope each data model’s index macro to one `cim_` index.
 
 ## What’s next
 

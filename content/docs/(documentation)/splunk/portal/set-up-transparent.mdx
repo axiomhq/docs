@@ -10,7 +10,7 @@ In transparent mode, Axiom datasets are directly addressable by their own names,
 - **Field aliases (`FIELDALIAS-`) and calculated fields (`EVAL-`)** defined in `props.conf`, evaluated in the order alias, then eval, then lookup (calculated fields can’t chain).
 - **CSV lookups**, both explicit `| lookup` and automatic lookups defined in props.
 - **Data models**, including `tstats` queries and `pivot`.
-- **Tags and event types**, which the search head expands before dispatch.
+- **Tags and event types**. The search head expands them in ordinary searches. The Portal expands them inside data model constraints and adds the `eventtype` and `tag` fields to returned events.
 
 Transparent mode works from a Splunk Enterprise search head or Splunk Cloud Platform on the Victoria Experience. For how the modes differ, see [How the Portal works](/splunk/portal/overview).
 
@@ -58,6 +58,23 @@ There are no federated indexes to create. Every dataset the token can query is i
 After you save the provider, Splunk automatically replicates the search head’s knowledge bundle to the Portal and keeps it up to date with delta updates. The Portal uses the replicated bundle to evaluate lookups and data model definitions during searches, the same way a remote Splunk indexer would. Bundles are stored per organization and are never shared.
 
 Scripted, external, and KV store lookups are the exception: they execute code inside a Splunk instance, so no federated provider can run them. CSV lookups, by far the most common case, work fully. For details, see [SPL command support](/splunk/portal/spl-support#transparent-mode-knowledge-objects).
+
+Changes to knowledge objects apply after Splunk replicates the knowledge bundle to the Portal. Searches don’t wait for replication to finish.
+
+The Portal accepts bundle uploads up to 500 MB. If the search head’s uplink is slow, Splunk’s 60-second replication read timeout can expire before a large upload reaches the Portal. In this case, Splunk retries the replication later.
+
+## Map non-OCSF data to CIM in Splunk
+
+If an Axiom dataset isn’t OCSF, map it to the Common Information Model (CIM) inside Splunk, the same way as for a local index. Define the CIM knowledge objects on the search head:
+
+- Field aliases and calculated fields in `props.conf`.
+- CSV lookups, including lookup definitions in `transforms.conf` and automatic lookups.
+- Eventtypes and tags that attach the CIM tags to the dataset’s events.
+- The CIM index macros, such as `cim_Authentication_indexes`.
+
+Splunk replicates these knowledge objects to the Portal in the knowledge bundle, and the Portal applies them to events from the dataset, like a native search peer. Search the dataset by its own name. No `cim_` index is involved.
+
+Scope each CIM index macro to the datasets that feed its data model, for example `(index=okta-logs)` for `cim_Authentication_indexes`. For `tstats` and `| datamodel` searches, scope each macro to one Axiom dataset. For more information, see [OCSF as CIM limitations](/splunk/portal/ocsf-cim#limitations).
 
 ## Verify the setup
 
