@@ -25,7 +25,7 @@ OpenTelemetry provides a standardized way to collect and export telemetry data f
 1. Run the following command to install the dependencies:
 
     ```bash
-    npm install @opentelemetry/exporter-trace-otlp-http @opentelemetry/sdk-trace-node @opentelemetry/resources @opentelemetry/semantic-conventions
+    npm install @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-http @opentelemetry/sdk-trace @opentelemetry/resources @opentelemetry/semantic-conventions
     ```
 
 1. Create an `instrumentation.ts` file in the `src` folder of your project with the following content. Next.js calls `register()` from `instrumentation.ts` automatically on server startup, so don’t import or call `register()` from your layouts or pages.
@@ -33,7 +33,8 @@ OpenTelemetry provides a standardized way to collect and export telemetry data f
     ```ts /src/instrumentation.ts
     import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
     import { resourceFromAttributes } from "@opentelemetry/resources";
-    import { NodeTracerProvider, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-node";
+    import { NodeSDK } from "@opentelemetry/sdk-node";
+    import { SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
     import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 
     export function register() {
@@ -41,7 +42,7 @@ OpenTelemetry provides a standardized way to collect and export telemetry data f
         return;
       }
 
-      const provider = new NodeTracerProvider({
+      const sdk = new NodeSDK({
         resource: resourceFromAttributes({
           [ATTR_SERVICE_NAME]: "nextjs-otel-example",
         }, {
@@ -49,18 +50,18 @@ OpenTelemetry provides a standardized way to collect and export telemetry data f
           // Info: https://opentelemetry.io/docs/specs/semconv/
           schemaUrl: 'https://opentelemetry.io/schemas/1.37.0',
         }),
-        spanProcessors: [new SimpleSpanProcessor(
-          new OTLPTraceExporter({
+        spanProcessors: [new SimpleSpanProcessor({
+          exporter: new OTLPTraceExporter({
             url: `https://${process.env.AXIOM_HOST}/v1/traces`,
             headers: {
               Authorization: `Bearer ${process.env.AXIOM_TOKEN}`,
               "X-Axiom-Dataset": `${process.env.AXIOM_DATASET}`,
             },
-          })
-        )],
+          }),
+        })],
       });
 
-      provider.register();
+      sdk.start();
     }
     ```
 
@@ -160,7 +161,7 @@ Automatic instrumentation uses OpenTelemetry to capture telemetry data for stand
 1. Install the OpenTelemetry Node SDK packages:
 
     ```bash
-    npm install @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-http @opentelemetry/sdk-trace-base @opentelemetry/resources @opentelemetry/semantic-conventions
+    npm install @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-http @opentelemetry/sdk-trace @opentelemetry/resources @opentelemetry/semantic-conventions
     ```
 
 1. Configure `NodeSDK` in `src/instrumentation.ts`:
@@ -168,7 +169,7 @@ Automatic instrumentation uses OpenTelemetry to capture telemetry data for stand
     ```ts /src/instrumentation.ts
     import { NodeSDK } from '@opentelemetry/sdk-node';
     import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-    import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+    import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
     import { resourceFromAttributes } from '@opentelemetry/resources';
     import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 
@@ -182,15 +183,15 @@ Automatic instrumentation uses OpenTelemetry to capture telemetry data for stand
           [ATTR_SERVICE_NAME]: 'nextjs-app',
         }),
         spanProcessors: [
-          new BatchSpanProcessor(
-            new OTLPTraceExporter({
+          new BatchSpanProcessor({
+            exporter: new OTLPTraceExporter({
               url: `https://${process.env.AXIOM_HOST}/v1/traces`,
               headers: {
                 Authorization: `Bearer ${process.env.AXIOM_TOKEN}`,
                 'X-Axiom-Dataset': `${process.env.AXIOM_DATASET}`,
               },
-            })
-          ),
+            }),
+          }),
         ],
       });
 
@@ -265,8 +266,8 @@ This defines the Resource which represents the entity producing telemetry. In Ne
 
 The OpenTelemetry SDK for Node.js which provides a comprehensive set of tools for instrumenting Node.js apps. It includes automatic instrumentation for popular libraries and frameworks, as well as APIs for manual instrumentation. In the Next.js setup, it’s used to configure and initialize the OpenTelemetry SDK.
 
-`@opentelemetry/sdk-trace-node`
-This package provides the Node.js-specific implementation of the OpenTelemetry Tracing SDK. It includes the core components needed to create and manage spans, as well as utilities for automatic and manual instrumentation in Node.js environments. In a Next.js app, it works alongside `@opentelemetry/sdk-node` to give finer control over the tracing pipeline. For example, configuring span processors, sampling strategies, or custom span exporters directly for trace data. It’s useful when you need more granular control over tracing behavior beyond the default SDK configuration.
+`@opentelemetry/sdk-trace`
+This package provides the OpenTelemetry Tracing SDK. It includes the core components needed to create and manage spans, such as span processors and samplers. In a Next.js app, it works alongside `@opentelemetry/sdk-node` to give finer control over the tracing pipeline. For example, configuring span processors, sampling strategies, or custom span exporters directly for trace data.
 
 `@opentelemetry/semantic-conventions`
 A set of standard attributes and conventions for describing resources, spans, and metrics in OpenTelemetry. By adhering to these conventions, your Next.js app’s telemetry data becomes more consistent and interoperable with other OpenTelemetry-compatible tools and systems.
