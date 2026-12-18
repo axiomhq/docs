@@ -23,19 +23,20 @@ Alternatively, [instrument your app manually](/use-cases/llm-observability/manua
 1. Install the OpenTelemetry packages:
 
     ```sh
-    npm i @opentelemetry/api @opentelemetry/sdk-trace-node @opentelemetry/exporter-trace-otlp-http @opentelemetry/resources @opentelemetry/semantic-conventions
+    npm i @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/sdk-trace @opentelemetry/exporter-trace-otlp-http @opentelemetry/resources @opentelemetry/semantic-conventions
     ```
 
 1. Set the `AXIOM_TOKEN` and `AXIOM_DATASET` environment variables using an [API token](/reference/tokens) with ingest permission and the name of the dataset where you send telemetry.
 
 ## Export traces to Axiom
 
-Both instrumentation methods write spans to the global OpenTelemetry API. Register a `NodeTracerProvider` with an `OTLPTraceExporter` that sends spans to Axiom. Replace `AXIOM_DOMAIN` with the [domain for your dataset](/send-data/opentelemetry).
+Both instrumentation methods write spans to the global OpenTelemetry API. Start a `NodeSDK` with an `OTLPTraceExporter` that sends spans to Axiom. Replace `AXIOM_DOMAIN` with the [domain for your dataset](/send-data/opentelemetry).
 
 ```ts src/instrumentation.node.ts
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
-import { BatchSpanProcessor, NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 
 const exporter = new OTLPTraceExporter({
@@ -46,14 +47,14 @@ const exporter = new OTLPTraceExporter({
   },
 });
 
-const provider = new NodeTracerProvider({
+const sdk = new NodeSDK({
   resource: resourceFromAttributes({
     [ATTR_SERVICE_NAME]: 'my-ai-app',
   }),
-  spanProcessors: [new BatchSpanProcessor(exporter)],
+  spanProcessors: [new BatchSpanProcessor({ exporter })],
 });
 
-provider.register();
+sdk.start();
 ```
 
 Load this file once at application startup, before your app makes any LLM calls:
@@ -79,13 +80,13 @@ Vercel AI SDK 7 creates spans for model calls, tool executions, and agent steps 
     npm i ai @ai-sdk/openai @ai-sdk/otel
     ```
 
-1. Register the integration at the end of `src/instrumentation.node.ts`, after `provider.register()`:
+1. Register the integration at the end of `src/instrumentation.node.ts`, after `sdk.start()`:
 
     ```ts src/instrumentation.node.ts
     import { OpenTelemetry } from '@ai-sdk/otel';
     import { registerTelemetry } from 'ai';
 
-    // ...exporter and provider setup from the previous section
+    // ...exporter and SDK setup from the previous section
 
     registerTelemetry(new OpenTelemetry());
     ```
@@ -142,13 +143,13 @@ The examples in this section use Vercel AI SDK 6. Version 5 uses the same code. 
     npm i axiom zod
     ```
 
-1. At the end of `src/instrumentation.node.ts`, after `provider.register()`, create a tracer and pass it to `initAxiomAI`:
+1. At the end of `src/instrumentation.node.ts`, after `sdk.start()`, create a tracer and pass it to `initAxiomAI`:
 
     ```ts src/instrumentation.node.ts
     import { trace } from '@opentelemetry/api';
     import { initAxiomAI, RedactionPolicy } from 'axiom/ai';
 
-    // ...exporter and provider setup from the previous section
+    // ...exporter and SDK setup from the previous section
 
     const tracer = trace.getTracer('my-ai-app');
 
