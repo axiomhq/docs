@@ -54,6 +54,24 @@ A successful request returns `200 OK` with a body like the following:
 The API token and the claim URL are returned exactly once, in this response. They can never be retrieved again, by anyone. Store the token before doing anything else, and treat both values as secrets: the token grants full API access to the organization, and anyone who opens the claim URL can take ownership of it. If the token is lost, the organization and its data are inaccessible over the API until a human claims the organization and creates a new token.
 </Warning>
 
+### Provision with Axiom CLI
+
+[Axiom CLI](/reference/cli) version 0.24.0 and later can provision an organization without logging in:
+
+```bash
+axiom org create --temporary --name=canary-experiments
+```
+
+The command sends the provisioning request once and doesn’t retry it. It prints the `id`, `name`, `defaultEdgeDeployment`, `expiresAt`, and `claimUrl` fields of the response as JSON. It never prints the API token. Instead, it saves the token in the CLI configuration file as a new deployment named after the organization ID. Your existing deployments and your default deployment stay unchanged. If the configuration file has no deployments yet, the new deployment becomes the default.
+
+To work in the new organization, pass its ID as the deployment. For example:
+
+```bash
+axiom dataset create -D canary-experiments-x7q2 --name=http-logs --description="HTTP logs" --type=events
+```
+
+Use the optional `--edge-deployment` flag to choose the edge deployment. If saving the configuration fails, the error names a private recovery file that contains the response, including the token. Keep this file private, and don’t provision another organization to retry.
+
 ## Work in the organization
 
 The organization is not a sandbox: it behaves like any other Axiom organization. Using the returned token, the agent can immediately:
