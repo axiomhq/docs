@@ -57,10 +57,11 @@ describe('mcpSetupPrompt', () => {
 
   it('covers clients an agent can configure and skips the ones it cannot', () => {
     expect(sections).toEqual(expect.arrayContaining(['Claude Code', 'VS Code', 'Kiro', 'Antigravity', 'Any other agent']));
-    for (const label of ['Claude', 'ChatGPT', 'Goose', 'Zed', 'Warp', 'Other']) expect(sections).not.toContain(label);
+    for (const label of ['Claude', 'Codex', 'ChatGPT', 'Goose', 'Zed', 'Warp', 'Other']) expect(sections).not.toContain(label);
   });
 
   it('writes commands as-is and config clients as a file to merge', () => {
+    expect(prompt).toContain(installHref('codex'));
     expect(prompt).toContain('```\ncode --add-mcp');
     expect(prompt).toContain('Add the following to `~/.cursor/mcp.json`, merging it with any servers already there:\n\n```json');
   });
@@ -80,6 +81,7 @@ describe('mcpClientsMarkdown', () => {
 
   it('lists every client with install links and fenced snippets', () => {
     for (const client of mcpClients) expect(markdown).toContain(`#### ${client.label}\n`);
+    expect(markdown).toContain(`[Open plugin directory](${installHref('codex')})`);
     expect(markdown).toContain(`[Add to Cursor](${installHref('cursor')})`);
     expect(markdown).toContain('```json\n{\n  "mcpServers": {\n    "axiom": {\n      "url": "https://mcp.axiom.co/mcp"');
     expect(markdown).toContain('1. In ChatGPT, go to **Plugins**');
@@ -100,7 +102,7 @@ describe('withMcpClientsSearch', () => {
     expect(indexed.contents).toHaveLength(1 + mcpClients.length);
     expect(indexed.contents.every((item) => item.heading === 'quick-setup')).toBe(true);
     expect(indexed.contents.find((item) => item.content.startsWith('Devin Desktop'))?.content).toContain('Windsurf');
-    expect(indexed.contents.find((item) => item.content.startsWith('Codex'))?.content).toContain('codex mcp add axiom');
+    expect(indexed.contents.find((item) => item.content.startsWith('Codex'))?.content).toContain('Axiom Skills');
     expect(withMcpClientsSearch('/docs/getting-started', data)).toBe(data);
   });
 });
