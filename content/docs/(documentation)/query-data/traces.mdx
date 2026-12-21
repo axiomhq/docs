@@ -5,6 +5,8 @@ sidebarTitle: Traces
 keywords: ['axiom documentation', 'documentation', 'axiom', 'traces', 'tracing', 'span', 'trace', 'schema', 'http', 'otel', 'otlp', 'waterfall view']
 ---
 
+import ReplaceOrgId from "@/content/snippets/replace-org-id.mdx"
+
 Distributed tracing in Axiom allows you to observe how requests propagate through your distributed systems. This could involve a user request going through several microservices, and resources until the requested information is retrieved and returned. By tracing these requests, you’re able to understand the interactions between these microservices, pinpoint issues, understand latency, and trace the life of the request through your app’s architecture.
 
 ### Traces and spans
@@ -133,6 +135,39 @@ To try out this example, go to the Axiom Playground.
 <Frame>
   <img src="/docs/doc-assets/shots/otel-traces-app-trace-ids.png" />
 </Frame>
+
+### Link to a trace
+
+To open a trace from outside Axiom, for example from an alert, a runbook, or an AI agent, use a link. The address of a trace in the Axiom app is `/ORGANIZATION_ID/trace?traceId=TRACE_ID`. For example:
+
+```text
+https://app.axiom.co/ORGANIZATION_ID/trace?traceId=TRACE_ID
+https://app.axiom.co/ORGANIZATION_ID/trace?traceId=TRACE_ID&traceDataset=DATASET_NAME&traceStart=TIMESTAMP&spanId=SPAN_ID
+```
+
+<Info>
+<ReplaceOrgId />
+
+Replace `TRACE_ID`, `DATASET_NAME`, `TIMESTAMP`, and `SPAN_ID` with the values of the following parameters.
+</Info>
+
+| Parameter      | Description                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `traceId`      | ID of the trace. Required.                                                                                                                      |
+| `traceDataset` | Optional: Name of the dataset that contains the trace.                                                                                          |
+| `traceStart`   | Optional: Time close to the start of the trace in RFC 3339 format. For example, `2026-01-15T10:00:00Z` or the `_time` of any span in the trace. |
+| `traceEnd`     | Optional: Time close to the end of the trace in RFC 3339 format.                                                                                |
+| `spanId`       | Optional: ID of the span to select when the trace opens.                                                                                        |
+
+The parameters determine where Axiom searches for the trace:
+
+- If you specify `traceDataset` and a time, Axiom searches the dataset from 60 minutes before `traceStart` to 60 minutes after `traceEnd`. If you specify only one of the two times, Axiom searches 60 minutes before and after it. If the trace isn’t in this range, Axiom searches 24 hours further in both directions.
+- If you specify `traceDataset` without a time, Axiom searches the last hour of the dataset.
+- If you don’t specify `traceDataset`, Axiom searches all datasets that contain traces in the last hour, then the last 3 hours, 1 day, and 7 days.
+
+Recommended: Specify `traceDataset` and `traceStart`. Axiom then doesn’t search other datasets, and the link also works for traces older than 7 days.
+
+When Axiom finds a trace without a time in the link, it adds the dataset and the start and end time of the trace to the URL. When you open a trace from another page, such as a dashboard, Axiom adds the same parameters to the URL of that page.
 
 ### Customize waterfall view
 
