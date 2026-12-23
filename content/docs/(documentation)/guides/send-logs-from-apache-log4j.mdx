@@ -331,28 +331,24 @@ To configure Fluentd, create a configuration file. Create a new file named `flue
 
 ```xml
 <source>
-  @type forward
+  @type tcp
+  tag java.log4j
   bind 0.0.0.0
   port 24224
   <parse>
-    @type multi_format
-    <pattern>
-      format json
-      time_key timeMillis
-      time_type string
-      time_format %Q
-    </pattern>
+    @type json
   </parse>
 </source>
 
-<filter **>
+<filter java.log4j>
   @type record_transformer
   <record>
+    _time ${record["timeMillis"]}
     tag java.log4j
   </record>
 </filter>
 
-<match **>
+<match java.log4j>
   @type http
   endpoint https://AXIOM_DOMAIN/v1/ingest/DATASET_NAME
   headers {"Authorization":"Bearer API_TOKEN"}
@@ -376,8 +372,8 @@ To configure Fluentd, create a configuration file. Create a new file named `flue
 
 This configuration does the following:
 
-1. Set up a forward input plugin to receive logs from Log4j.
-1. Add a `java.log4j` tag to all logs.
+1. Set up a TCP input plugin to receive the JSON logs that the Log4j Socket appender sends.
+1. Add a `java.log4j` tag to all logs and set `_time` to the time of the log event.
 1. Forward the logs to Axiom using the HTTP output plugin.
 
 ### Create the Dockerfile
@@ -403,9 +399,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ruby \
     ruby-dev \
-    build-essential && \
+    build-essential \
+    libssl-dev && \
     gem install fluentd --no-document && \
-    fluent-gem install fluent-plugin-multi-format-parser && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
