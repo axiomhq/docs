@@ -401,7 +401,7 @@ dotnet add package NLog.Targets.Http
 
 ### Configure NLog
 
-Set up NLog by creating an `NLog.config` file or configuring it programmatically. Here is an example configuration for `NLog` using an HTTP target:
+Set up NLog by creating an `nlog.config` file or configuring it programmatically. Here is an example configuration for `NLog` using an HTTP target:
 
 ```xml
 <nlog xmlns="http://www.nlog-project.org/schemas/NLog.xsd"
@@ -416,14 +416,13 @@ Set up NLog by creating an `NLog.config` file or configuring it programmatically
             <target xsi:type="HTTP" 
                     name="axiom"
                     url="https://AXIOM_DOMAIN/v1/ingest/DATASET_NAME"
-                    HttpHeaders="Authorization: Bearer API_TOKEN"
+                    Authorization="Bearer API_TOKEN"
                     contentType="application/json">
                 <layout xsi:type="JsonLayout" includeAllProperties="true">
                     <attribute name="timestamp" layout="${date:universalTime=true:format=o}" />
                     <attribute name="level" layout="${level:lowercase=true}" />
                     <attribute name="message" layout="${message}" />
-                    <attribute name="exception" layout="${exception:format=toString}" 
-                               encode="false" />
+                    <attribute name="exception" layout="${exception:format=toString}" />
                 </layout>
             </target>
         </target>
@@ -447,10 +446,10 @@ Update the main program to use `NLog`. In your `Program.cs` file:
 using NLog;
 using NLog.Web;
 
-var logger = NLogBuilder.ConfigureNLog("nlog.config").GetCurrentClassLogger();
-
 class Program
 {
+    private static readonly Logger logger = NLogBuilder.ConfigureNLog("nlog.config").GetCurrentClassLogger();
+
     static async Task Main(string[] args)
     {
         logger.Info("Application started");
@@ -512,6 +511,10 @@ Ensure your `axiomlogs.csproj` file is configured with the package references. T
     <PackageReference Include="NLog" Version="4.7.12" />
     <PackageReference Include="NLog.Web.AspNetCore" Version="4.9.3" />
     <PackageReference Include="NLog.Targets.Http" Version="1.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="nlog.config" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
