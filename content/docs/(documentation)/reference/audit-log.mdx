@@ -49,6 +49,8 @@ The audit log captures rich context about queries run in your organization:
 - **Query cost**: Monitor resource consumption in query units for cost optimization.
 - **Storage bytes scanned**: Understand data volumes processed by each query.
 
+Axiom logs direct queries with the `runAPLQuery` and `runMetricsQuery` actions. Queries that monitors run don't have these actions. They only appear as `runAPLQueryCost` and `runMetricsQueryCost` events where `source` is `monitor`. To count both direct and monitor queries, include both sets of events.
+
 The examples below illustrate how the audit log can help you optimize performance, manage costs, and debug issues by tracing queries back to their origin.
 
 ### Monitor high-cost queries
@@ -91,7 +93,7 @@ Find out which datasets are used the most:
 
 ```kusto
 ['axiom-audit']
-| where action == 'runAPLQuery'
+| where action in ('runAPLQuery', 'runMetricsQuery') or (action in ('runAPLQueryCost', 'runMetricsQueryCost') and source == 'monitor')
 | where isnotnull(['properties.datasets'])
 | summarize 
     query_count = count()
@@ -136,7 +138,7 @@ See the distribution of queries across different sources:
 
 ```kusto
 ['axiom-audit']
-| where action == 'runAPLQuery'
+| where action in ('runAPLQuery', 'runMetricsQuery') or (action in ('runAPLQueryCost', 'runMetricsQueryCost') and source == 'monitor')
 | summarize query_count = count() by source
 | sort by query_count desc
 ```
